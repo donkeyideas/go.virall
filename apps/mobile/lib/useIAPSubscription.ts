@@ -4,7 +4,7 @@ import {
   useIAP,
   type Purchase,
   type PurchaseError,
-  type Subscription,
+  type ProductSubscription,
 } from 'react-native-iap';
 import { api } from './api';
 import { supabase } from './auth';
@@ -131,7 +131,7 @@ export function useIAPSubscription() {
   }, [iap.restorePurchases, iap.availablePurchases, handlePurchaseSuccess]);
 
   const getSubscription = useCallback(
-    (productId: string): Subscription | undefined => {
+    (productId: string): ProductSubscription | undefined => {
       return iap.subscriptions.find((s) => s.id === productId);
     },
     [iap.subscriptions],

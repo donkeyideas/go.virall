@@ -92,7 +92,8 @@ export default function PaywallScreen() {
   const isAndroid = Platform.OS === 'android';
   const productId = `com.govirall.${selectedPlan}.${interval}`;
   const product = iap.getSubscription(productId);
-  const priceString = product?.localizedPrice
+  // react-native-iap 15: displayPrice is the store's formatted local price.
+  const priceString = product?.displayPrice
     || (product?.price != null ? `$${Number(product.price).toFixed(2)}` : null);
 
   // Yearly saving from the real store prices (it was hardcoded at 20%).

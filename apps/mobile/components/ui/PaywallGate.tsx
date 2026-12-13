@@ -75,7 +75,7 @@ export function PaywallGate({ visible, onClose, currentLimit = 1 }: PaywallGateP
             <Pressable
               onPress={() => {
                 onClose();
-                router.push('/paywall');
+                router.push('/paywall' as never);
               }}
               style={{
                 height: 48,

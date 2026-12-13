@@ -155,7 +155,7 @@ function BillingTab({ user }: { user: UserProfile | null }) {
 
         {isFree ? (
           <Pressable
-            onPress={() => router.push('/paywall')}
+            onPress={() => router.push('/paywall' as never)}
             style={{
               height: 48,
               borderRadius: isNeumorphic(t) ? 16 : isEditorial(t) ? 2 : 14,
@@ -177,7 +177,7 @@ function BillingTab({ user }: { user: UserProfile | null }) {
         ) : (
           <View style={{ gap: 10 }}>
             <Pressable
-              onPress={() => router.push('/paywall')}
+              onPress={() => router.push('/paywall' as never)}
               style={{
                 height: 48,
                 borderRadius: isNeumorphic(t) ? 16 : isEditorial(t) ? 2 : 14,
