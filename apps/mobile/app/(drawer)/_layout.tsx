@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTokens, useTheme, isGlass, isEditorial, isNeumorphic, isDark, type ThemeName } from '@/lib/theme';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { unregister as unregisterPush } from '@/lib/push';
 import { Kicker } from '@/components/ui/Kicker';
 import {
   IconMenu,
@@ -27,6 +28,7 @@ import {
 
 const NAV_ITEMS = [
   { label: 'Overview', route: '/(drawer)', Icon: IconGrid },
+  { label: 'Morning Brief', route: '/(drawer)/brief', Icon: IconSun },
   { label: 'Go Virall', route: '/(drawer)/go-virall', Icon: IconRocket },
   { label: 'SMO Score', route: '/(drawer)/smo-score', Icon: IconStar },
   { label: 'Compose', route: '/(drawer)/compose', Icon: IconEdit },
@@ -88,6 +90,7 @@ export default function AppLayout() {
         }}
       >
         <Stack.Screen name="index" />
+        <Stack.Screen name="brief" />
         <Stack.Screen name="go-virall" />
         <Stack.Screen name="smo-score" />
         <Stack.Screen name="compose" />
@@ -406,6 +409,7 @@ export default function AppLayout() {
                 onPress={async () => {
                   setDrawerOpen(false);
                   try {
+                    await unregisterPush();
                     await signOut();
                   } catch {}
                   router.replace('/(auth)/login');

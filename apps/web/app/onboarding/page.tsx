@@ -143,7 +143,7 @@ export default function OnboardingPage() {
   async function finish() {
     setSaving(true);
     setSaveError(null);
-    const result = await completeOnboarding({ theme: 'neon-editorial', mission }).catch((e) => ({ error: String(e) }));
+    const result = await completeOnboarding({ theme: 'neon-editorial', mission, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).catch((e) => ({ error: String(e) }));
     if ('error' in result && result.error) {
       setSaveError(result.error);
       setSaving(false);

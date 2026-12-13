@@ -71,11 +71,19 @@ export function computeViralScore(input: ScoreInput): ScoreOutput {
     },
   };
 
-  // Weighted sum
+  // Weighted sum over the signals we can actually measure from a draft.
+  // consistency and engagement_pattern have no data behind them (they were fixed
+  // at 50 for everyone, 25-35% of the score), so they're left out and the
+  // remaining weights are rescaled to 100%.
+  const PLACEHOLDERS: ScoreFactor[] = ['consistency', 'engagement_pattern'];
+  const live = (Object.entries(weights) as [ScoreFactor, number][]).filter(([f]) => !PLACEHOLDERS.includes(f));
+  const liveWeight = live.reduce((s, [, w]) => s + w, 0) || 1;
+
   let totalScore = 0;
   const signals: SignalResult[] = [];
 
-  for (const [factor, weight] of Object.entries(weights) as [ScoreFactor, number][]) {
+  for (const [factor, rawWeight] of live) {
+    const weight = rawWeight / liveWeight;
     const signal = signalMap[factor];
     totalScore += signal.value * weight;
     signals.push({
@@ -103,7 +111,7 @@ export function computeViralScore(input: ScoreInput): ScoreOutput {
   const improvements = signals
     .filter((s) => s.value < 80)
     .map((s) => {
-      const weight = weights[s.key as ScoreFactor] ?? 0;
+      const weight = (weights[s.key as ScoreFactor] ?? 0) / liveWeight;
       const deficit = 90 - s.value; // how much room to improve
       const delta = Math.round(deficit * weight);
       return {

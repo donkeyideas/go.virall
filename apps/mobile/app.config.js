@@ -17,7 +17,7 @@ module.exports = ({ config }) => {
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.govirall.app',
-      buildNumber: '31',
+      buildNumber: '32',
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
       },
@@ -29,7 +29,7 @@ module.exports = ({ config }) => {
       },
       package: 'com.govirall.app',
       softwareKeyboardLayoutMode: 'pan',
-      versionCode: 22,
+      versionCode: 23,
     },
     plugins: [
       'expo-router',
@@ -38,6 +38,7 @@ module.exports = ({ config }) => {
       './plugins/withAndroidGradleMemory',
       './plugins/withSwiftConcurrency',
       'react-native-iap',
+      ['expo-notifications', { color: '#6b8f1a' }],
     ],
     experiments: {
       typedRoutes: true,

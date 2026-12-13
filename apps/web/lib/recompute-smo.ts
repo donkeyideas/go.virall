@@ -1,4 +1,4 @@
-import { computeSmoScore, type SmoInput } from '@govirall/core';
+import { computeAccountScore, computeSmoScore, type SmoInput } from '@govirall/core';
 
 /**
  * Recompute and store the SMO score for a single platform account.
@@ -9,8 +9,8 @@ export async function recomputeSmo(userId: string, platformAccountId: string, ad
   const [profileRes, platformRes, postsRes, dealsRes, invoicesRes, mediaKitRes] =
     await Promise.all([
       admin.from('users').select('display_name, bio, avatar_url, mission, created_at').eq('id', userId).single(),
-      admin.from('platform_accounts').select('follower_count, following_count, post_count, engagement_rate, verified, sync_status').eq('id', platformAccountId).single().then((r: any) =>
-        r.error ? admin.from('platform_accounts').select('follower_count, following_count, post_count, verified, sync_status').eq('id', platformAccountId).single() : r
+      admin.from('platform_accounts').select('platform, platform_bio, avatar_url, follower_count, following_count, post_count, engagement_rate, verified, sync_status').eq('id', platformAccountId).single().then((r: any) =>
+        r.error ? admin.from('platform_accounts').select('platform, platform_bio, avatar_url, follower_count, following_count, post_count, verified, sync_status').eq('id', platformAccountId).single() : r
       ),
       admin.from('posts').select('id, status, published_at').eq('user_id', userId).eq('platform_account_id', platformAccountId).order('created_at', { ascending: false }).limit(100),
       admin.from('deals').select('id, stage, amount_cents, value').eq('user_id', userId),
@@ -53,7 +53,24 @@ export async function recomputeSmo(userId: string, platformAccountId: string, ad
     accountAgeDays: ageDays,
   };
 
-  const result = computeSmoScore(input);
+  // Monetization still comes from the old formula (deals, invoices, media kit).
+  const legacy = computeSmoScore(input);
+
+  // Everything else from the account's real posts and follower history (025).
+  const since = new Date(Date.now() - 45 * 86400000).toISOString();
+  const [postsStored, history] = await Promise.all([
+    admin.from('platform_posts').select('external_id, likes, comments, posted_at, caption').eq('platform_account_id', platformAccountId).order('posted_at', { ascending: false }).limit(30),
+    admin.from('audience_snapshots').select('follower_count, captured_at').eq('platform_account_id', platformAccountId).gte('captured_at', since),
+  ]);
+  const result = computeAccountScore({
+    platform: account.platform ?? 'instagram',
+    followers: account.follower_count ?? 0,
+    bio: account.platform_bio ?? null,
+    avatarUrl: account.avatar_url ?? null,
+    posts: postsStored.error ? [] : postsStored.data ?? [],
+    followerHistory: (history.data ?? []).map((h: { follower_count: number; captured_at: string }) => ({ at: h.captured_at, followers: h.follower_count })),
+    monetization: legacy.factor_monetization,
+  });
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];

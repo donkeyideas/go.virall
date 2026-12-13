@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
-import { touchLastSeen } from '@/lib/track';
+import { after } from 'next/server';
+import { onVisit } from '@/lib/track';
 
 export class ApiError extends Error {
   constructor(
@@ -89,8 +90,10 @@ export function handleRoute<T>(handler: HandlerFn<T>) {
       }
 
       // Activity for the funnel ("came back"); covers app users, who never load
-      // the web dashboard. Throttled to one write per 10 minutes, never blocks.
-      void touchLastSeen(user.id);
+      // the web dashboard. Throttled to one write per 10 minutes. On a new visit
+      // it also refreshes stale accounts. Runs after the response.
+      const visitor = user.id;
+      try { after(() => onVisit(visitor)); } catch { void onVisit(visitor); }
 
       const params = routeContext?.params ? await routeContext.params : undefined;
 

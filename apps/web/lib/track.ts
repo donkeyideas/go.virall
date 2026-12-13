@@ -26,6 +26,8 @@ export const EVENTS = [
   'subscribed',
   'subscription_canceled',
   'payment_failed',
+  'brief_opened',
+  'brief_sent',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 
@@ -63,15 +65,31 @@ export function deviceFrom(headers: Headers): TrackContext {
 }
 
 /** Marks the user active. Throttled in SQL: writes at most once every 10 minutes. */
-export async function touchLastSeen(userId: string, admin: Admin = createAdminClient()) {
+export async function touchLastSeen(userId: string, admin: Admin = createAdminClient()): Promise<boolean> {
   try {
     const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    await admin
+    const { data } = await admin
       .from('users')
       .update({ last_seen_at: new Date().toISOString() })
       .eq('id', userId)
-      .or(`last_seen_at.is.null,last_seen_at.lt.${cutoff}`);
+      .or(`last_seen_at.is.null,last_seen_at.lt.${cutoff}`)
+      .select('id');
+    // true = first activity in 10+ minutes (a new visit)
+    return Array.isArray(data) && data.length > 0;
   } catch {
     // never block a request on this
+    return false;
   }
+}
+
+/**
+ * Record activity and, on a new visit, refresh any of the user's accounts not
+ * synced in 12h. Run inside after() so it never delays the response. This is
+ * what keeps numbers fresh for active users on a daily-only cron.
+ */
+export async function onVisit(userId: string, admin: Admin = createAdminClient()): Promise<void> {
+  const fresh = await touchLastSeen(userId, admin);
+  if (!fresh) return;
+  const { refreshStaleAccounts } = await import('./sync-account');
+  await refreshStaleAccounts(userId, admin).catch(() => {});
 }

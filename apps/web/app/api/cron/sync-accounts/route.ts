@@ -1,48 +1,88 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@govirall/db/admin';
-import { syncPlatformAccount } from '@/lib/sync-account';
+import { syncPlatformAccount, type SyncableAccount } from '@/lib/sync-account';
 
 export const maxDuration = 300;
 
+const BUDGET_MS = 270_000; // stop starting new scrapes with ~30s left
+const CONCURRENCY = 6;
+const PER_SCRAPE_MS = 25_000;
+
 /**
  * GET /api/cron/sync-accounts
- * Re-scrapes all platform accounts that haven't been synced in 24h.
- * Protected by CRON_SECRET. Triggered daily by Vercel Cron or external scheduler.
+ *
+ * Re-scrapes accounts that are due: healthy, not synced in 20h, and past their
+ * backoff (next_sync_at). Paying users first, then the longest-waiting.
+ * Runs 6 at a time for up to ~4.5 minutes, so one run covers a few hundred
+ * accounts instead of the old 20.
+ *
+ * Vercel Hobby only allows daily crons. Active users are also refreshed on
+ * visit (lib/track.ts onVisit). For more frequent syncs, move to Vercel Pro or
+ * hit this URL from an external scheduler with the CRON_SECRET bearer token.
  */
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
   const cronSecret = process.env.CRON_SECRET;
-
   if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const started = Date.now();
   const admin = createAdminClient();
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = new Date(Date.now() - 20 * 3600_000).toISOString();
+  const nowIso = new Date().toISOString();
 
-  const { data: accounts } = await admin
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let q: { data: any[] | null; error: unknown } = await admin
     .from('platform_accounts')
-    .select('id, user_id, platform, platform_username, platform_user_id')
+    .select('id, user_id, platform, platform_username, platform_user_id, sync_failures, next_sync_at, last_synced_at')
     .eq('sync_status', 'healthy')
+    .is('disconnected_at', null)
     .or(`last_synced_at.is.null,last_synced_at.lt.${cutoff}`)
-    .limit(20);
-
-  if (!accounts || accounts.length === 0) {
-    return NextResponse.json({ synced: 0, failed: 0, message: 'All accounts up to date' });
+    .order('last_synced_at', { ascending: true, nullsFirst: true })
+    .limit(600);
+  if (q.error) {
+    // 025 not run yet: no backoff columns.
+    q = await admin
+      .from('platform_accounts')
+      .select('id, user_id, platform, platform_username, platform_user_id, last_synced_at')
+      .eq('sync_status', 'healthy')
+      .or(`last_synced_at.is.null,last_synced_at.lt.${cutoff}`)
+      .order('last_synced_at', { ascending: true, nullsFirst: true })
+      .limit(400);
   }
+  // Skip accounts still inside their failure backoff.
+  const accounts = ((q.data ?? []) as (SyncableAccount & { next_sync_at?: string | null })[])
+    .filter((a) => !a.next_sync_at || a.next_sync_at <= nowIso);
+  if (!accounts.length) {
+    return NextResponse.json({ synced: 0, failed: 0, due: 0, message: 'All accounts up to date' });
+  }
+
+  // Payers first.
+  const userIds = [...new Set(accounts.map((a) => a.user_id))];
+  const { data: users } = await admin.from('users').select('id, subscription_tier').in('id', userIds);
+  const paid = new Set((users ?? []).filter((u: { subscription_tier: string | null }) => u.subscription_tier && u.subscription_tier !== 'free').map((u: { id: string }) => u.id));
+  const queue = [...accounts].sort((a, b) => Number(paid.has(b.user_id)) - Number(paid.has(a.user_id)));
 
   let synced = 0;
   let failed = 0;
+  let next = 0;
 
-  // Process in batches of 5 to stay within function timeout
-  for (let i = 0; i < accounts.length; i += 5) {
-    const batch = accounts.slice(i, i + 5);
-    const results = await Promise.allSettled(batch.map((acct) => syncPlatformAccount(acct, admin)));
-    for (const r of results) {
-      if (r.status === 'fulfilled' && r.value) synced++;
+  async function worker() {
+    while (next < queue.length && Date.now() - started < BUDGET_MS - PER_SCRAPE_MS) {
+      const acct = queue[next++];
+      const ok = await syncPlatformAccount(acct, admin, PER_SCRAPE_MS).catch(() => false);
+      if (ok) synced++;
       else failed++;
     }
   }
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
-  return NextResponse.json({ synced, failed, total: accounts.length });
+  return NextResponse.json({
+    synced,
+    failed,
+    due: queue.length,
+    leftForNextRun: queue.length - synced - failed,
+    seconds: Math.round((Date.now() - started) / 1000),
+  });
 }

@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   View,
   Text,
@@ -126,6 +127,11 @@ export default function ComposeScreen() {
   const [selectedPlatform, setSelectedPlatform] = useState<string>('instagram');
   const [selectedFormat, setSelectedFormat] = useState<string>('reel');
   const [hook, setHook] = useState('');
+  // ?hook= from the Morning Brief's idea.
+  const params = useLocalSearchParams<{ hook?: string }>();
+  useEffect(() => {
+    if (typeof params.hook === 'string' && params.hook) setHook(params.hook.slice(0, 200));
+  }, [params.hook]);
   const [caption, setCaption] = useState('');
   const [hashtags, setHashtags] = useState('');
   const [viralScore, setViralScore] = useState<number | null>(null);
@@ -193,7 +199,7 @@ export default function ComposeScreen() {
         ...(selectedAccountId ? { platformAccountId: selectedAccountId } : {}),
       });
       setMessage({
-        text: status === 'draft' ? 'Draft saved!' : 'Post scheduled!',
+        text: status === 'draft' ? 'Draft saved!' : "Saved to your plan. You post it yourself; Go Virall doesn't auto-post.",
         type: 'success',
       });
       // Clear form after saving
@@ -565,7 +571,7 @@ export default function ComposeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
-                  label={saving ? 'Saving...' : 'Schedule'}
+                  label={saving ? 'Saving...' : 'Add to plan'}
                   onPress={() => handleSave('scheduled')}
                   disabled={saving || !hook.trim()}
                   size="lg"

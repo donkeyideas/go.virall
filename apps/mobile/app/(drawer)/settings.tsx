@@ -40,6 +40,7 @@ import { APPLE_SUBSCRIPTIONS_URL } from '@/lib/iap';
 import { PlatformConnectForm } from '@/components/forms/PlatformConnectForm';
 import { PaywallGate } from '@/components/ui/PaywallGate';
 import { IconCrown, IconRefresh } from '@/components/icons/Icons';
+import { unregister as unregisterPush } from '@/lib/push';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -378,6 +379,7 @@ export default function SettingsScreen() {
                   onPress: async () => {
                     try {
                       await api.delete('/user');
+                      await unregisterPush();
                       await signOut();
                       router.replace('/(auth)/login');
                     } catch {

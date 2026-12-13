@@ -15,6 +15,7 @@ export * from './ai/content-generator';
 export * from './social/oauth-config';
 export * from './social/scrape';
 export * from './preview/score';
+export * from './preview/account-score';
 export * from './smo/compute';
 export * from './seo/types';
 export * from './seo/crawler';

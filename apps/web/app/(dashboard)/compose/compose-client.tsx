@@ -97,16 +97,17 @@ type Props = {
   draft?: Draft;
   mission?: string | null;
   connectedPlatforms?: ConnectedPlatform[];
+  initialHook?: string;
 };
 
-export function ComposeClient({ theme, draft, mission, connectedPlatforms = [] }: Props) {
+export function ComposeClient({ theme, draft, mission, connectedPlatforms = [], initialHook }: Props) {
   const isEditorial = theme === 'neon-editorial';
   const isNeumorphic = theme === 'neumorphic';
 
   const [draftId, setDraftId] = useState<string | null>(draft?.id ?? null);
   const [platform, setPlatform] = useState(draft?.platform ?? 'instagram');
   const [format, setFormat] = useState(draft?.format ?? 'reel');
-  const [hook, setHook] = useState(draft?.hook ?? '');
+  const [hook, setHook] = useState(draft?.hook ?? initialHook ?? '');
   const [caption, setCaption] = useState(draft?.caption ?? '');
   const [hashtags, setHashtags] = useState<string[]>(draft?.hashtags ?? []);
   const [scoreResult, setScoreResult] = useState<ScoreResult | null>(null);
@@ -251,7 +252,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [] }
     if (!result.error && !draftId && result.data?.id) {
       setDraftId(result.data.id);
     }
-    setSaveMessage(result.error || 'Post scheduled');
+    setSaveMessage(result.error || "Planned. It'll be in that day's Morning Brief.");
     setTimeout(() => setSaveMessage(''), 3000);
     if (!result.error) setShowSchedule(false);
     setSaving(false);
@@ -693,7 +694,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [] }
                     : { border: 'none', background: 'linear-gradient(135deg, #8b5cf6, #ff71a8)', color: '#fff' }),
               }}
             >
-              Schedule
+              Plan it
             </button>
             {saveMessage && (
               <span style={{

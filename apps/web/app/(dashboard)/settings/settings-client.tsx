@@ -19,6 +19,8 @@ const TABS = [
 ];
 
 const NOTIFICATION_KINDS = [
+  { key: 'morning_brief_email', label: 'Morning Brief by email' },
+  { key: 'morning_brief_push', label: 'Morning Brief on your phone' },
   { key: 'score_drops', label: 'Score drops' },
   { key: 'new_opportunities', label: 'New opportunities' },
   { key: 'deal_stage_changes', label: 'Deal stage changes' },
@@ -86,6 +88,8 @@ export function SettingsClient({
     window.addEventListener('hashchange', onHashChange);
     // Read URL search params for platform connection messages
     const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    if (tabParam && TABS.some((t) => t.id === tabParam)) setActiveTab(tabParam);
     const error = params.get('error');
     const connected = params.get('connected');
     if (error) {

@@ -1,6 +1,10 @@
 import { handleRoute, ApiError } from '../../_lib/handler';
 import { createAdminClient } from '@govirall/db/admin';
 import { computeSmoScore, type SmoInput } from '@govirall/core';
+import { recomputeSmo } from '@/lib/recompute-smo';
+
+type Factors = { score: number; factor_profile: number; factor_content: number; factor_consistency: number; factor_engagement: number; factor_growth: number; factor_monetization: number };
+const KEYS = ['score', 'factor_profile', 'factor_content', 'factor_consistency', 'factor_engagement', 'factor_growth', 'factor_monetization'] as const;
 
 /**
  * POST /api/smo/compute
@@ -13,6 +17,31 @@ export const POST = handleRoute(async ({ req, userId }) => {
   const admin = createAdminClient();
   const body = await req.json().catch(() => ({}));
   const platformAccountId: string | undefined = body.platformAccountId;
+
+  // Account score from real posts and follower history (lib/recompute-smo.ts).
+  if (platformAccountId) {
+    const { data: owned } = await admin.from('platform_accounts').select('id').eq('id', platformAccountId).eq('user_id', userId).maybeSingle();
+    if (!owned) throw ApiError.notFound('Account not found');
+    const r = await recomputeSmo(userId, platformAccountId, admin);
+    if (r) return { ...r, preview: undefined, stored: true };
+  } else {
+    // All accounts: score each one, then store a follower-weighted overall row.
+    const { data: accts } = await admin.from('platform_accounts').select('id, follower_count').eq('user_id', userId).eq('sync_status', 'healthy').is('disconnected_at', null);
+    const results: { r: Factors; w: number }[] = [];
+    for (const a of accts ?? []) {
+      const r = await recomputeSmo(userId, a.id, admin).catch(() => null);
+      if (r) results.push({ r, w: Math.max(1, a.follower_count ?? 1) });
+    }
+    if (results.length) {
+      const tw = results.reduce((s, x) => s + x.w, 0);
+      const agg = Object.fromEntries(KEYS.map((k) => [k, Math.round(results.reduce((s, x) => s + x.r[k] * x.w, 0) / tw)])) as Factors;
+      const dayStart = new Date().toISOString().split('T')[0] + 'T00:00:00Z';
+      await admin.from('smo_scores').delete().eq('user_id', userId).is('platform_account_id', null).gte('computed_at', dayStart);
+      const { data: stored } = await admin.from('smo_scores').insert({ user_id: userId, platform_account_id: null, ...agg }).select('id, score, computed_at').single();
+      return { ...agg, stored };
+    }
+  }
+  // No connected account yet: fall back to the profile-only formula below.
 
   const profileRes = await admin
     .from('users')

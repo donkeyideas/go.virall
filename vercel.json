@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/sync-accounts",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/morning-brief",
+      "schedule": "30 12 * * *"
     }
   ]
 }

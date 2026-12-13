@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 const NAV_ITEMS = [
   { href: '/today', label: 'Today' },
+  { href: '/brief', label: 'Brief' },
   { href: '/go-virall', label: 'Go Virall' },
   { href: '/smo-score', label: 'SMO' },
   { href: '/compose', label: 'Compose' },

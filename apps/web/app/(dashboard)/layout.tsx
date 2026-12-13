@@ -4,7 +4,8 @@ import { createAdminClient } from '@govirall/db/admin';
 import { redirect } from 'next/navigation';
 import { DashboardShell } from '@govirall/ui-web';
 import { LimitPrompt } from '@/components/LimitPrompt';
-import { touchLastSeen } from '@/lib/track';
+import { after } from 'next/server';
+import { onVisit } from '@/lib/track';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -37,8 +38,11 @@ export default async function DashboardLayout({
     redirect('/onboarding');
   }
 
-  // Activity for the funnel ("came back"). Throttled to one write per 10 minutes.
-  void touchLastSeen(user.id, admin);
+  // Activity for the funnel ("came back"), throttled to one write per 10
+  // minutes. A new visit also refreshes accounts not synced in 12h, after the
+  // page has been sent.
+  const visitor = user.id;
+  after(() => onVisit(visitor));
 
   const theme = profile?.theme ?? 'glassmorphic';
 

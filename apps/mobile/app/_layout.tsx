@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -36,10 +37,38 @@ import {
   GeistMono_500Medium,
 } from '@expo-google-fonts/geist-mono';
 import { ThemeProvider, useTheme } from '@/lib/theme';
-import { AuthProvider } from '@/lib/auth';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { registerIfAllowed } from '@/lib/push';
 import { AccountProvider } from '@/lib/account-context';
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Push plumbing: re-sends the push token after sign-in (only if notifications
+ * are already allowed) and opens the Morning Brief when a notification is tapped,
+ * including when the tap launched the app.
+ */
+function PushBridge() {
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) registerIfAllowed();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    const open = (resp: Notifications.NotificationResponse | null) => {
+      if (!resp) return;
+      const url = resp.notification.request.content.data?.url;
+      if (url === '/brief') router.push('/(drawer)/brief' as never);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [user?.id]);
+
+  return null;
+}
 
 function RootNav() {
   const { theme, ready } = useTheme();
@@ -81,6 +110,7 @@ function RootNav() {
 
   return (
     <>
+      <PushBridge />
       <StatusBar style={theme === 'glassmorphic' || theme === 'neon-editorial-dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />

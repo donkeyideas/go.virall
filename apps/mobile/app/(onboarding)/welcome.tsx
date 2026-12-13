@@ -26,7 +26,7 @@ export default function WelcomeScreen() {
   const handleSkip = async () => {
     setSkipping(true);
     try {
-      await api.post('/onboarding/complete', {});
+      await api.post('/onboarding/complete', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       router.replace('/(drawer)');
     } catch {
       router.replace('/(drawer)');

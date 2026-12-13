@@ -57,7 +57,7 @@ export default function SuccessScreen() {
   const handleGo = async () => {
     setLoading(true);
     try {
-      await api.post('/onboarding/complete', {});
+      await api.post('/onboarding/complete', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       await refreshAccounts();
     } catch {
       // still proceed

@@ -2,11 +2,25 @@
 
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
+import { after } from 'next/server';
 import { track } from '@/lib/track';
+import { sendWelcomeOnce } from '@/lib/notify';
+
+/** A real IANA zone name, or null. Used for the Morning Brief's "today". */
+function validTz(tz: unknown): string | null {
+  if (typeof tz !== 'string' || tz.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
 
 export async function completeOnboarding(data: {
   theme: string;
   mission: string;
+  timezone?: string;
 }) {
   // 1. Verify authenticated
   const supabase = await createServerClient();
@@ -31,6 +45,7 @@ export async function completeOnboarding(data: {
         theme: theme || 'glassmorphic',
         mission: mission || 'grow-audience',
         onboarded_at: new Date().toISOString(),
+        ...(validTz(data.timezone) ? { timezone: validTz(data.timezone) } : {}),
       })
       .eq('id', user.id);
 
@@ -76,6 +91,8 @@ export async function completeOnboarding(data: {
   }
 
   void track(user.id, 'onboarding_completed', { mission: mission || null }, { device: 'web' }, admin);
+  const uid = user.id;
+  after(() => sendWelcomeOnce(uid, admin));
   return { success: true };
 }
 
