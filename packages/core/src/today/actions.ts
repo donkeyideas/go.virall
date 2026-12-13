@@ -85,7 +85,7 @@ export function generateTodayActions(state: UserState): ActionItem[] {
       id: 'create-media-kit',
       title: 'Set up your media kit',
       description: 'Create a professional profile that brands can discover.',
-      href: '/settings#media-kit',
+      href: '/settings?tab=media-kit',
       priority: 'compounds',
     });
   }

@@ -3,6 +3,11 @@ import Stripe from 'stripe';
 import { createAdminClient } from '@govirall/db/admin';
 import { upsertStripeSubscription, userIdForSubscription } from '@/lib/stripe-sync';
 import { track } from '@/lib/track';
+import { sendLifecycle } from '@/lib/lifecycle';
+
+function tierLabel(t: string | undefined): string {
+  return t === 'pro' ? 'Pro' : t === 'agency' ? 'Agency' : 'Creator';
+}
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -113,6 +118,21 @@ async function handle(stripe: Stripe, admin: Admin, event: Stripe.Event) {
       return;
     }
 
+    case 'customer.subscription.trial_will_end': {
+      // Stripe sends this 3 days before a trial ends.
+      const sub = event.data.object as Stripe.Subscription;
+      const userId = sub.metadata?.user_id ?? (await userIdForSubscription(admin, sub));
+      if (!userId || sub.status !== 'trialing') return;
+      const item = sub.items.data[0];
+      await sendLifecycle(admin, 'trial_ending', userId, sub.id, {
+        plan: tierLabel(sub.metadata?.tier),
+        amountCents: item?.price?.unit_amount ?? null,
+        interval: item?.price?.recurring?.interval ?? null,
+        date: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+      });
+      return;
+    }
+
     case 'invoice.payment_failed': {
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
@@ -127,6 +147,9 @@ async function handle(stripe: Stripe, admin: Admin, event: Stripe.Event) {
         return;
       }
       void track(row.user_id, 'payment_failed', { source: 'stripe' }, { device: 'server' }, admin);
+      await sendLifecycle(admin, 'payment_failed', row.user_id, invoice.id ?? `inv-${Date.now()}`, {
+        amountCents: invoice.amount_due ?? null,
+      }).catch(() => {});
       // In-app notice. Email for this lands with the email work in Phase 3.
       await admin.from('notifications').insert({
         user_id: row.user_id,

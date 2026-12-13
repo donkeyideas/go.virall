@@ -60,7 +60,9 @@ function PushBridge() {
     const open = (resp: Notifications.NotificationResponse | null) => {
       if (!resp) return;
       const url = resp.notification.request.content.data?.url;
+      const data = resp.notification.request.content.data as { postId?: string } | undefined;
       if (url === '/brief') router.push('/(drawer)/brief' as never);
+      else if (url === '/compose' && data?.postId) router.push({ pathname: '/(drawer)/compose', params: { postId: data.postId } } as never);
     };
     Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(open);

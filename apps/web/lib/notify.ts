@@ -38,7 +38,16 @@ export function emailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
 
-export async function sendEmail(opts: { to: string; subject: string; html: string; text: string; unsubscribe?: string }): Promise<boolean> {
+/** "Sam Rivera via Go Virall <brief@govirall.com>" when a name is given. */
+function fromWithName(name?: string): string {
+  const base = process.env.EMAIL_FROM || 'Go Virall <brief@govirall.com>';
+  if (!name) return base;
+  const addr = base.match(/<([^>]+)>/)?.[1] ?? base;
+  const clean = name.replace(/["<>\r\n]/g, '').slice(0, 60);
+  return `"${clean} via Go Virall" <${addr}>`;
+}
+
+export async function sendEmail(opts: { to: string; subject: string; html: string; text: string; unsubscribe?: string; replyTo?: string; fromName?: string }): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   const headers: Record<string, string> = {};
@@ -51,7 +60,8 @@ export async function sendEmail(opts: { to: string; subject: string; html: strin
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Go Virall <brief@govirall.com>',
+        from: fromWithName(opts.fromName),
+        ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
         to: [opts.to],
         subject: opts.subject,
         html: opts.html,
@@ -182,6 +192,87 @@ export function welcomeEmail(name: string | null, userId: string, hasAccount: bo
   );
   const text = `${name ? `Hi ${name.split(' ')[0]},` : 'Hi,'}\n\n${next}\n\nThree things worth doing today:\n1. Check your score and the one fix that would move it most.\n2. Ask the AI strategist what to post this week.\n3. Write your next caption in Compose and see its Viral Score before you post.\n\n${SITE}/today?from=welcome\n\nTurn off Morning Brief emails: ${unsub}`;
   return { subject: "You're in. Here's what happens next", html, text, unsubscribe: unsub };
+}
+
+export function reminderEmail(
+  p: { id: string; platform: string; hook: string | null; caption: string | null; hashtags?: string[] | null },
+  userId: string,
+): { subject: string; html: string; text: string; unsubscribe: string } {
+  const unsub = unsubUrl(userId, 'post_reminders_email');
+  const platform = p.platform.charAt(0).toUpperCase() + p.platform.slice(1);
+  const tags = (p.hashtags ?? []).map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ');
+  const full = [p.hook, p.caption, tags].filter(Boolean).join('\n\n');
+  const body = `font-family:${FONT_BODY};font-size:15px;line-height:1.6;color:${c.ink};margin:0 0 12px;`;
+  const html = shell(
+    `<tr><td style="padding:20px 24px;">
+<p style="margin:0 0 14px;font-family:${FONT_DISPLAY};font-size:24px;line-height:1.25;color:${c.ink};">Time to post on ${esc(platform)}.</p>
+<p style="${body}">Here's what you planned. Copy it, open ${esc(platform)}, post.</p>
+<div style="border:1.5px solid ${c.ink};padding:14px 16px;font-family:${FONT_BODY};font-size:15px;line-height:1.55;color:${c.ink};white-space:pre-wrap;">${esc(full) || 'No caption saved.'}</div>
+<p style="margin:18px 0 0;">${button(`${SITE}/compose?post=${p.id}`, 'Open in Go Virall')}</p>
+</td></tr>`,
+    `You planned this post in Go Virall. <a href="${unsub}" style="color:${c.muted};">Stop reminder emails</a>. Install the app to get these as notifications instead.`,
+  );
+  const text = `Time to post on ${platform}.\n\n${full}\n\nOpen in Go Virall: ${SITE}/compose?post=${p.id}\n\nStop reminder emails: ${unsub}`;
+  return { subject: `Time to post: ${(p.hook ?? 'your planned post').slice(0, 60)}`, html, text, unsubscribe: unsub };
+}
+
+type InvoiceRow = {
+  id: string;
+  invoice_number: string;
+  amount_cents: number;
+  currency: string;
+  brand_name: string;
+  brand_email: string;
+  due_date: string | null;
+  notes: string | null;
+  payment_link: string | null;
+  line_items: { description?: string; amount_cents?: number }[] | null;
+};
+
+function money(cents: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).format(cents / 100);
+  } catch {
+    return `$${(cents / 100).toFixed(2)}`;
+  }
+}
+
+/**
+ * Emails an invoice to the brand (finding C5: "Send" used to only change the
+ * status). From "<creator> via Go Virall", replies go to the creator.
+ * Returns false if email isn't set up or the send failed; the caller must
+ * not mark the invoice sent in that case.
+ */
+export async function emailInvoice(inv: InvoiceRow, creator: { name: string | null; email: string | null }): Promise<boolean> {
+  if (!emailConfigured() || !inv.brand_email) return false;
+  const who = creator.name || 'Your creator partner';
+  const total = money(inv.amount_cents, inv.currency);
+  const due = inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null;
+  const items = (inv.line_items ?? []).filter((li) => li.description);
+  const row = (l: string, r: string, bold = false) => `<tr><td style="padding:8px 0;border-top:1px solid ${c.line2};font-family:${FONT_BODY};font-size:15px;color:${c.ink};${bold ? 'font-weight:bold;' : ''}">${esc(l)}</td><td align="right" style="padding:8px 0;border-top:1px solid ${c.line2};font-family:${FONT_BODY};font-size:15px;color:${c.ink};${bold ? 'font-weight:bold;' : ''}">${esc(r)}</td></tr>`;
+  const lines = items.length
+    ? items.map((li) => row(li.description!, li.amount_cents != null ? money(li.amount_cents, inv.currency) : '')).join('')
+    : row('Services', total);
+  const html = shell(
+    `<tr><td style="padding:20px 24px;">
+<p style="margin:0 0 4px;font-family:${FONT_BODY};font-size:13px;color:${c.muted};">Invoice ${esc(inv.invoice_number)}</p>
+<p style="margin:0 0 14px;font-family:${FONT_DISPLAY};font-size:24px;line-height:1.25;color:${c.ink};">${esc(who)} sent ${esc(inv.brand_name)} an invoice for ${esc(total)}${due ? `, due ${esc(due)}` : ''}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}${row('Total', total, true)}</table>
+${inv.notes ? `<p style="margin:14px 0 0;font-family:${FONT_BODY};font-size:14px;line-height:1.55;color:${c.ink};white-space:pre-wrap;">${esc(inv.notes)}</p>` : ''}
+${inv.payment_link ? `<p style="margin:18px 0 0;">${button(inv.payment_link, 'Pay invoice')}</p>` : ''}
+<p style="margin:18px 0 0;font-family:${FONT_BODY};font-size:14px;color:${c.muted};">Questions? Reply to this email and it goes straight to ${esc(who)}.</p>
+</td></tr>`,
+    `Sent through Go Virall on behalf of ${esc(who)}.`,
+  );
+  const text = `Invoice ${inv.invoice_number}\n${who} sent ${inv.brand_name} an invoice for ${total}${due ? `, due ${due}` : ''}.\n\n${items.map((li) => `${li.description}${li.amount_cents != null ? ` - ${money(li.amount_cents, inv.currency)}` : ''}`).join('\n')}${items.length ? '\n' : ''}Total: ${total}\n${inv.notes ? `\n${inv.notes}\n` : ''}${inv.payment_link ? `\nPay: ${inv.payment_link}\n` : ''}\nReply to this email to reach ${who}.`;
+  return sendEmail({
+    to: inv.brand_email,
+    subject: `Invoice ${inv.invoice_number} from ${who}: ${total}`,
+    html,
+    text,
+    fromName: creator.name ?? undefined,
+    replyTo: creator.email ?? undefined,
+  });
 }
 
 /**

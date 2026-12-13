@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { syncPlatformAccount, type SyncableAccount } from '@/lib/sync-account';
+import { syncCompetitor, type CompetitorRow } from '@/lib/competitor-sync';
 
 export const maxDuration = 300;
 
@@ -54,13 +55,11 @@ export async function GET(req: NextRequest) {
   // Skip accounts still inside their failure backoff.
   const accounts = ((q.data ?? []) as (SyncableAccount & { next_sync_at?: string | null })[])
     .filter((a) => !a.next_sync_at || a.next_sync_at <= nowIso);
-  if (!accounts.length) {
-    return NextResponse.json({ synced: 0, failed: 0, due: 0, message: 'All accounts up to date' });
-  }
-
   // Payers first.
   const userIds = [...new Set(accounts.map((a) => a.user_id))];
-  const { data: users } = await admin.from('users').select('id, subscription_tier').in('id', userIds);
+  const { data: users } = userIds.length
+    ? await admin.from('users').select('id, subscription_tier').in('id', userIds)
+    : { data: [] };
   const paid = new Set((users ?? []).filter((u: { subscription_tier: string | null }) => u.subscription_tier && u.subscription_tier !== 'free').map((u: { id: string }) => u.id));
   const queue = [...accounts].sort((a, b) => Number(paid.has(b.user_id)) - Number(paid.has(a.user_id)));
 
@@ -78,9 +77,28 @@ export async function GET(req: NextRequest) {
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
+  // Competitors (outlier radar) with whatever time is left: once a day each.
+  let compSynced = 0;
+  if (Date.now() - started < BUDGET_MS - 60_000) {
+    const { data: comps } = await admin
+      .from('competitors')
+      .select('id, user_id, platform, handle, last_synced_at')
+      .or(`last_synced_at.is.null,last_synced_at.lt.${cutoff}`)
+      .order('last_synced_at', { ascending: true, nullsFirst: true })
+      .limit(200);
+    const cq = (comps ?? []) as CompetitorRow[];
+    let ci = 0;
+    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+      while (ci < cq.length && Date.now() - started < BUDGET_MS - PER_SCRAPE_MS) {
+        if (await syncCompetitor(cq[ci++], admin, PER_SCRAPE_MS)) compSynced++;
+      }
+    }));
+  }
+
   return NextResponse.json({
     synced,
     failed,
+    competitorsSynced: compSynced,
     due: queue.length,
     leftForNextRun: queue.length - synced - failed,
     seconds: Math.round((Date.now() - started) / 1000),

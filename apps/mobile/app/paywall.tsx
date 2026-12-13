@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTokens, isGlass, isEditorial, isNeumorphic } from '@/lib/theme';
 import { useIAPSubscription } from '@/lib/useIAPSubscription';
 import { TIER_TO_PRODUCTS, APPLE_SUBSCRIPTIONS_URL } from '@/lib/iap';
@@ -61,10 +61,22 @@ export default function PaywallScreen() {
   const muted = t.muted;
   const accent = isGlass(t) ? t.violet : isEditorial(t) ? t.ink : '#7c3aed';
 
+  // Opened because a free limit was hit (lib/api.ts): say which one.
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
+  const reasonLine = reason === 'aiMessages'
+    ? "You've used today's free strategist messages."
+    : reason === 'contentGens'
+    ? "You've used this month's free AI generations."
+    : reason === 'platforms'
+    ? "You've reached the free plan's account limit."
+    : reason
+    ? "You've hit a free plan limit."
+    : null;
+
   // Funnel: count paywall opens (best effort).
   useEffect(() => {
-    api.post('/events', { event: 'paywall_viewed', properties: { source: 'app' } }).catch(() => {});
-  }, []);
+    api.post('/events', { event: 'paywall_viewed', properties: { source: reason ? 'limit' : 'app', resource: reason ?? null } }).catch(() => {});
+  }, [reason]);
 
   useEffect(() => {
     if (iap.connected) {
@@ -133,8 +145,11 @@ export default function PaywallScreen() {
             fontSize: 28, fontWeight: '700', color: fg, fontFamily: t.fontDisplay,
             marginTop: 12, textAlign: 'center',
           }}>
-            Unlock Your Full Potential
+            {reasonLine ? 'Keep going with Creator' : 'Unlock Your Full Potential'}
           </Text>
+          {reasonLine ? (
+            <Text style={{ fontSize: 15, color: fg, fontFamily: t.fontBodyBold, marginTop: 8, textAlign: 'center' }}>{reasonLine}</Text>
+          ) : null}
           <Text style={{
             fontSize: 14, color: muted, fontFamily: t.fontBody,
             marginTop: 8, textAlign: 'center', lineHeight: 20,

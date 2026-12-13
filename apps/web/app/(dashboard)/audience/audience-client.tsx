@@ -22,24 +22,26 @@ type Competitor = {
   added_at: string;
 };
 
-type Collab = {
-  id: string;
-  handle: string;
+export type TopPost = {
+  caption: string | null;
+  likes: number;
+  comments: number;
+  posted_at: string | null;
   platform: string;
-  match_score: number | null;
-  follower_count: number | null;
-  niche: string | null;
-  status: string;
-  created_at: string;
+  multiple: number | null;
 };
 
-type AQS = {
-  score: number;
-  authenticity: number | null;
-  engagement_quality: number | null;
-  growth_quality: number | null;
-  computed_at: string;
-} | null;
+export type Outlier = {
+  competitorId: string;
+  handle: string;
+  platform: string;
+  caption: string | null;
+  likes: number;
+  comments: number;
+  postedAt: string | null;
+  multiple: number;
+  url: string | null;
+};
 
 type Snapshot = {
   platform_account_id: string;
@@ -51,10 +53,10 @@ type Props = {
   theme: string;
   connectedPlatforms: Platform[];
   totalFollowers: number;
-  aqs: AQS;
+  topPosts: TopPost[];
   snapshots: Snapshot[];
   competitors: Competitor[];
-  collabs: Collab[];
+  outliers: Outlier[];
 };
 
 function getColor(v: number) {
@@ -77,10 +79,10 @@ export function AudienceClient({
   theme,
   connectedPlatforms,
   totalFollowers,
-  aqs,
+  topPosts,
   snapshots,
   competitors: initialCompetitors,
-  collabs,
+  outliers,
 }: Props) {
   const isEditorial = theme === 'neon-editorial';
   const isNeumorphic = theme === 'neumorphic';
@@ -175,21 +177,14 @@ export function AudienceClient({
     }
   }
 
-  async function handleDismissCollab(id: string) {
-    try {
-      await fetch(`/api/audience/collab-matches/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'dismissed' }),
-      });
-      startTransition(() => router.refresh());
-    } catch {
-      // silently fail
-    }
-  }
 
-  const circumference = 2 * Math.PI * 50;
-  const aqsDashOffset = aqs ? circumference - (circumference * aqs.score) / 100 : circumference;
+
+  const fmtN = (n: number) => n.toLocaleString('en-US');
+  const ago = (iso: string | null) => {
+    if (!iso) return '';
+    const d = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+    return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+  };
 
   return (
     <>
@@ -278,84 +273,28 @@ export function AudienceClient({
             )}
           </div>
 
-          {/* AQS */}
+          {/* Best posts (from the posts each sync stores) */}
           <div style={cardStyle}>
             <h3 style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.18em', textTransform: 'uppercase' as const, color: 'var(--muted)', marginBottom: 16 }}>
-              Audience Quality Score
+              Your best posts, last 30 days
             </h3>
-            {aqs ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <div style={{ position: 'relative', width: 110, height: 110 }}>
-                    <svg viewBox="0 0 120 120" width="110" height="110">
-                      <circle cx="60" cy="60" r="50" fill="none" stroke={isEditorial ? 'var(--rule, rgba(0,0,0,.1))' : 'var(--line, rgba(255,255,255,.1))'} strokeWidth="8" />
-                      <circle
-                        cx="60" cy="60" r="50" fill="none"
-                        stroke={isEditorial ? 'var(--ink)' : 'url(#aqs-grad)'}
-                        strokeWidth="8"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={aqsDashOffset}
-                        strokeLinecap="round"
-                        transform="rotate(-90 60 60)"
-                        style={{ transition: 'stroke-dashoffset .8s ease' }}
-                      />
-                      <defs>
-                        <linearGradient id="aqs-grad" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stopColor="var(--violet, #8b5cf6)" />
-                          <stop offset="100%" stopColor="var(--rose, #ff71a8)" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{
-                        fontFamily: 'var(--font-display)',
-                        fontWeight: isEditorial ? 300 : 400,
-                        fontStyle: isEditorial ? 'italic' : 'normal',
-                        fontSize: 36,
-                        letterSpacing: '-.04em',
-                        color: 'var(--fg)',
-                      }}>
-                        {aqs.score}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                {[
-                  { label: 'Authenticity', value: aqs.authenticity },
-                  { label: 'Engagement Quality', value: aqs.engagement_quality },
-                  { label: 'Growth Quality', value: aqs.growth_quality },
-                ].map((factor) => (
-                  <div key={factor.label}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{factor.label}</span>
-                      <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: getColor(factor.value ?? 0) }}>
-                        {factor.value ?? 0}
-                      </span>
-                    </div>
-                    <div style={{
-                      height: 5,
-                      borderRadius: 3,
-                      overflow: 'hidden',
-                      ...(isNeumorphic
-                        ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--in-sm)' }
-                        : { background: isEditorial ? 'var(--rule, rgba(0,0,0,.1))' : 'var(--line, rgba(255,255,255,.1))' }),
-                    }}>
-                      <div
-                        style={{
-                          height: '100%',
-                          borderRadius: 3,
-                          width: `${factor.value ?? 0}%`,
-                          background: getColor(factor.value ?? 0),
-                          transition: 'width .8s ease',
-                        }}
-                      />
-                    </div>
+            {topPosts.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {topPosts.map((p, i) => (
+                  <div key={i} style={innerItemStyle}>
+                    <p style={{ fontSize: 13, color: 'var(--fg)', marginBottom: 6, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const }}>
+                      {p.caption || 'Untitled post'}
+                    </p>
+                    <p style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      {fmtN(p.likes)} likes, {fmtN(p.comments)} comments · {ago(p.posted_at)}
+                      {p.multiple && p.multiple >= 1.2 ? <span style={{ color: 'var(--color-good)', fontWeight: 600 }}> · {p.multiple}x your normal</span> : null}
+                    </p>
                   </div>
                 ))}
               </div>
             ) : (
               <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-                AQS data will appear after your first platform sync.
+                Your posts show up here after the next sync of a connected account.
               </div>
             )}
           </div>
@@ -403,60 +342,42 @@ export function AudienceClient({
         </div>
       </section>
 
-      {/* Chapter 3: Who to collab with */}
+      {/* Chapter 3: Outlier radar */}
       <section style={{ marginBottom: 32 }}>
-        <h2 style={sectionHeading('Who to collab with')}>
-          Who to collab with{isEditorial ? '.' : ''}
+        <h2 style={sectionHeading('What\'s working for others')}>
+          What&apos;s working for others{isEditorial ? '.' : ''}
         </h2>
-        {collabs.length > 0 ? (
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '-6px 0 14px' }}>
+          Posts from accounts you track that are doing at least 2x their usual numbers. Worth studying, not copying.
+        </p>
+        {outliers.length > 0 ? (
           <div className="grid-3col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: isEditorial ? 18 : 20 }}>
-            {collabs.map((collab) => (
-              <div key={collab.id} style={cardStyle}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg)' }}>@{collab.handle}</p>
-                    <p style={{ fontSize: 12, color: 'var(--muted)' }}>{collab.platform}</p>
-                  </div>
-                  {collab.match_score && (
-                    <Badge variant="good">{collab.match_score}% match</Badge>
-                  )}
+            {outliers.map((o, i) => (
+              <div key={i} style={cardStyle}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                  <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>@{o.handle}</p>
+                  <Badge variant="good">{o.multiple}x</Badge>
                 </div>
-                {collab.niche && (
-                  <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{collab.niche}</p>
+                <p style={{ fontSize: 13, color: 'var(--fg)', marginBottom: 8, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' as const }}>
+                  {o.caption || 'No caption'}
+                </p>
+                <p style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  {fmtN(o.likes)} likes, {fmtN(o.comments)} comments · {ago(o.postedAt)}
+                </p>
+                {o.url && (
+                  <a href={o.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 10, fontSize: 12, fontWeight: 600, color: 'var(--fg)' }}>
+                    Open post
+                  </a>
                 )}
-                {collab.follower_count && (
-                  <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
-                    {collab.follower_count.toLocaleString()} followers
-                  </p>
-                )}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => handleDismissCollab(collab.id)}
-                    style={{
-                      height: 28,
-                      padding: '0 12px',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      borderRadius: isNeumorphic ? 10 : isEditorial ? 0 : 8,
-                      border: isEditorial ? '1px solid var(--ink)' : 'none',
-                      cursor: 'pointer',
-                      ...(isEditorial
-                        ? { background: 'var(--paper-2)', color: 'var(--ink)' }
-                        : isNeumorphic
-                        ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--out-sm)' }
-                        : { background: 'rgba(255,255,255,.1)', color: 'var(--fg)' }),
-                    }}
-                  >
-                    Dismiss
-                  </button>
-                </div>
               </div>
             ))}
           </div>
         ) : (
           <div style={{ ...cardStyle, textAlign: 'center', padding: '40px 24px' }}>
             <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-              Collab matches will appear here as we analyze your audience overlap.
+              {filteredCompetitors.length === 0
+                ? 'Add a few accounts in your niche below. When one of their posts takes off, it shows up here.'
+                : 'Nothing breaking out in the last 3 weeks. We check the accounts you track every day.'}
             </p>
           </div>
         )}

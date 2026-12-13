@@ -15,6 +15,8 @@ export const POST = handleRoute(async ({ userId, params, supabase }) => {
 
   if (error || !post) throw ApiError.notFound('Post not found');
 
+  const { data: u } = await supabase.from('users').select('timezone').eq('id', userId).maybeSingle();
+
   // Compute score
   const result = computeViralScore({
     platform: post.platform,
@@ -23,6 +25,7 @@ export const POST = handleRoute(async ({ userId, params, supabase }) => {
     caption: post.caption ?? '',
     hashtags: post.hashtags ?? [],
     scheduled_at: post.scheduled_at ?? undefined,
+    timezone: u?.timezone ?? null,
   });
 
   // Upsert viral_score row

@@ -2,9 +2,10 @@ import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { ComposeClient } from './compose-client';
 
-export default async function ComposePage({ searchParams }: { searchParams: Promise<{ hook?: string }> }) {
+export default async function ComposePage({ searchParams }: { searchParams: Promise<{ hook?: string; post?: string }> }) {
   // ?hook= from the Morning Brief idea: start a fresh post with that first line.
-  const { hook } = await searchParams;
+  // ?post= from a reminder: open that planned post.
+  const { hook, post } = await searchParams;
   const initialHook = typeof hook === 'string' ? hook.slice(0, 200) : undefined;
   const supabase = await createServerClient();
   const {
@@ -34,10 +35,16 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
 
   const theme = profile?.theme ?? 'glassmorphic';
 
+  let opened: typeof latestDraft = null;
+  if (typeof post === 'string' && /^[0-9a-f-]{36}$/i.test(post)) {
+    const { data } = await admin.from('posts').select('id, platform, format, hook, caption, hashtags, status').eq('id', post).eq('user_id', user!.id).maybeSingle();
+    opened = data;
+  }
+
   return (
     <ComposeClient
       theme={theme}
-      draft={initialHook ? undefined : latestDraft ?? undefined}
+      draft={opened ?? (initialHook ? undefined : latestDraft ?? undefined)}
       initialHook={initialHook}
       mission={profile?.mission ?? null}
       connectedPlatforms={platforms ?? []}

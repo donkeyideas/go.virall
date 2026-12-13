@@ -44,7 +44,7 @@ export function LimitPrompt() {
   function upgrade() {
     trackClient('upgrade_clicked', { source: 'limit', resource: err?.details?.resource });
     setErr(null);
-    window.location.assign('/settings#billing');
+    window.location.assign('/settings?tab=billing&upgrade=creator');
   }
 
   return (

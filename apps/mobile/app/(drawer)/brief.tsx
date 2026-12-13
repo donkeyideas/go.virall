@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTokens, isGlass, isEditorial } from '@/lib/theme';
@@ -26,6 +26,7 @@ type Brief = {
   accounts: BriefAccount[];
   scheduledToday: { id: string; platform: string; hook: string | null; scheduledAt: string }[];
   idea: { title: string; hook: string; why: string } | null;
+  outlier?: { handle: string; caption: string | null; multiple: number; url: string | null } | null;
 };
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -122,6 +123,19 @@ export default function BriefScreen() {
             <Text style={{ fontFamily: t.fontDisplay, fontSize: 21, lineHeight: 28, color: fg, marginBottom: 8 }}>{`“${brief.idea.hook}”`}</Text>
             <Text style={[body, { color: muted, marginBottom: 14 }]}>{brief.idea.why}</Text>
             <Button label="Write it" onPress={() => router.push({ pathname: '/(drawer)/compose', params: { hook: brief.idea!.hook } } as never)} />
+          </ThemedCard>
+        )}
+
+        {brief?.outlier && (
+          <ThemedCard padding={20}>
+            <Text style={label}>Breaking out in your niche</Text>
+            <Text style={{ fontFamily: t.fontBodyBold, fontSize: 15, color: fg, marginBottom: 6 }}>@{brief.outlier.handle} · {brief.outlier.multiple}x their normal</Text>
+            <Text style={body} numberOfLines={4}>{(brief.outlier.caption ?? '').slice(0, 180) || 'No caption'}</Text>
+            {brief.outlier.url ? (
+              <View style={{ marginTop: 12 }}>
+                <Button label="Open post" variant="ghost" onPress={() => Linking.openURL(brief.outlier!.url!)} />
+              </View>
+            ) : null}
           </ThemedCard>
         )}
 

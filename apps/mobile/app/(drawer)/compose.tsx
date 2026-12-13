@@ -119,6 +119,24 @@ function ScoreDisplay({ score, tokens: t }: { score: number | null; tokens: Retu
 }
 
 // ── Main Screen ─────────────────────────────────────────────────────
+// Reminder times for "Plan it". Today 6pm becomes tomorrow 6pm once it has passed.
+function planTime(slot: 'tonight' | 'tomorrow-am' | 'tomorrow-pm'): Date {
+  const d = new Date();
+  if (slot === 'tonight') {
+    d.setHours(18, 0, 0, 0);
+    if (d.getTime() < Date.now() + 10 * 60_000) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  d.setDate(d.getDate() + 1);
+  d.setHours(slot === 'tomorrow-am' ? 9 : 18, 0, 0, 0);
+  return d;
+}
+const PLAN_SLOTS: { id: 'tonight' | 'tomorrow-am' | 'tomorrow-pm'; label: () => string }[] = [
+  { id: 'tonight', label: () => (new Date().getHours() < 18 ? 'Today 6pm' : 'Tomorrow 6pm') },
+  { id: 'tomorrow-am', label: () => 'Tomorrow 9am' },
+  { id: 'tomorrow-pm', label: () => 'Tomorrow 6pm' },
+];
+
 export default function ComposeScreen() {
   const t = useTokens();
   const insets = useSafeAreaInsets();
@@ -128,15 +146,31 @@ export default function ComposeScreen() {
   const [selectedFormat, setSelectedFormat] = useState<string>('reel');
   const [hook, setHook] = useState('');
   // ?hook= from the Morning Brief's idea.
-  const params = useLocalSearchParams<{ hook?: string }>();
+  const params = useLocalSearchParams<{ hook?: string; postId?: string }>();
   useEffect(() => {
     if (typeof params.hook === 'string' && params.hook) setHook(params.hook.slice(0, 200));
   }, [params.hook]);
   const [caption, setCaption] = useState('');
   const [hashtags, setHashtags] = useState('');
+  // ?postId= from a "time to post" reminder: open that planned post.
+  const postIdParam = (params as { postId?: string }).postId;
+  useEffect(() => {
+    if (typeof postIdParam !== 'string' || !postIdParam) return;
+    api.get<{ platform: string; format: string; hook: string | null; caption: string | null; hashtags: string[] | null }>(`/posts/${postIdParam}`)
+      .then((p) => {
+        if (p.platform) setSelectedPlatform(p.platform);
+        if (p.format) setSelectedFormat(p.format);
+        setHook(p.hook ?? '');
+        setCaption(p.caption ?? '');
+        setHashtags((p.hashtags ?? []).join(' '));
+      })
+      .catch(() => {});
+  }, [postIdParam]);
   const [viralScore, setViralScore] = useState<number | null>(null);
   const [scoring, setScoring] = useState(false);
   const [saving, setSaving] = useState(false);
+  // When to remind. Go Virall doesn't auto-post; the reminder goes out at this time.
+  const [planSlot, setPlanSlot] = useState<'tonight' | 'tomorrow-am' | 'tomorrow-pm'>('tonight');
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const { accounts, accountsLoading, selectedAccountId, setSelectedAccount } = useAccount();
 
@@ -196,10 +230,11 @@ export default function ComposeScreen() {
         caption: caption.trim(),
         hashtags: hashtagArr,
         status,
+        ...(status === 'scheduled' ? { scheduled_at: planTime(planSlot).toISOString() } : {}),
         ...(selectedAccountId ? { platformAccountId: selectedAccountId } : {}),
       });
       setMessage({
-        text: status === 'draft' ? 'Draft saved!' : "Saved to your plan. You post it yourself; Go Virall doesn't auto-post.",
+        text: status === 'draft' ? 'Draft saved!' : "Planned. We'll remind you when it's time to post.",
         type: 'success',
       });
       // Clear form after saving
@@ -212,7 +247,7 @@ export default function ComposeScreen() {
     } finally {
       setSaving(false);
     }
-  }, [selectedPlatform, selectedFormat, hook, caption, hashtags, selectedAccountId]);
+  }, [selectedPlatform, selectedFormat, hook, caption, hashtags, selectedAccountId, planSlot]);
 
   // ── Theme-aware input styles ────────────────────────────────────
   const inputStyle = (multiline = false) => {
@@ -558,6 +593,14 @@ export default function ComposeScreen() {
             <View style={{ height: 24 }} />
 
             <SectionHeader number="04" title="Save & publish" emphasisWord="publish" />
+            <Text style={{ fontSize: 13, color: t.muted, marginBottom: 8 }}>Remind me to post</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+              {PLAN_SLOTS.filter((s) => !(s.id === 'tomorrow-pm' && new Date().getHours() >= 18)).map((s) => (
+                <Pressable key={s.id} onPress={() => setPlanSlot(s.id)} style={pillStyle(planSlot === s.id)}>
+                  <Text style={pillTextStyle(planSlot === s.id)}>{s.label()}</Text>
+                </Pressable>
+              ))}
+            </View>
             {/* ── Action buttons ──────────────────────────── */}
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>
@@ -571,7 +614,7 @@ export default function ComposeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
-                  label={saving ? 'Saving...' : 'Add to plan'}
+                  label={saving ? 'Saving...' : 'Plan it'}
                   onPress={() => handleSave('scheduled')}
                   disabled={saving || !hook.trim()}
                   size="lg"

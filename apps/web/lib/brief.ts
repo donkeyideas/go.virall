@@ -1,5 +1,6 @@
 import { aiChat } from '@govirall/core';
 import { createAdminClient } from '@govirall/db/admin';
+import { findOutliers, type Outlier } from './competitor-sync';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Admin = any;
@@ -39,6 +40,8 @@ export type Brief = {
   idea: { title: string; hook: string; why: string; source: 'ai' | 'fallback' } | null;
   score: number | null;
   scoreDelta7d: number | null;
+  /** A tracked account's post doing far better than their normal (last 4 days). */
+  outlier?: Outlier | null;
 };
 
 export function dateIn(tz: string | null | undefined, at = new Date()): string {
@@ -243,6 +246,9 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
   if (score != null && scoreDelta7d != null && scoreDelta7d !== 0) {
     lines.push(`Account score ${score} (${signed(scoreDelta7d)} this week).`);
   }
+  const outlier = (await findOutliers(userId, admin, { days: 4, minMultiple: 2.5, limit: 1 }).catch(() => []))[0] ?? null;
+  if (outlier) lines.push(`@${outlier.handle} has a post doing ${outlier.multiple}x their normal. Worth a look.`);
+
   if (!headline) {
     headline = accounts.length ? "Here's your day." : 'Connect an account to get your daily numbers.';
   }
@@ -261,7 +267,7 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
     if (!idea) idea = fallbackIdea(user?.mission ?? null, Number(today.replace(/-/g, '')));
   }
 
-  return { date: today, name: user?.display_name ?? null, headline, lines, accounts, scheduledToday, idea, score, scoreDelta7d };
+  return { date: today, name: user?.display_name ?? null, headline, lines, accounts, scheduledToday, idea, score, scoreDelta7d, outlier };
 }
 
 /**

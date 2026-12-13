@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 import { Input, Badge } from '@govirall/ui-web';
 import { STAGE_LABELS, type DealStage } from '@govirall/core';
 import { createDeal, updateDealStage, deleteDeal } from '@/lib/actions/deals';
-import { createInvoice, sendInvoice, markInvoicePaid, deleteInvoice } from '@/lib/actions/invoices';
+import { createInvoice, sendInvoice, markInvoiceSent, markInvoicePaid, deleteInvoice } from '@/lib/actions/invoices';
 import { useRouter } from 'next/navigation';
 
 type Deal = {
@@ -75,6 +75,8 @@ export function RevenueClient({
   const [showNewInvoice, setShowNewInvoice] = useState(false);
   const [dealError, setDealError] = useState('');
   const [invoiceError, setInvoiceError] = useState('');
+  const [sendMsg, setSendMsg] = useState<{ id: string; text: string; ok: boolean } | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const cardStyle: React.CSSProperties = isEditorial
     ? { border: '1.5px solid var(--ink)', borderRadius: 20, background: 'var(--paper)', padding: 24 }
@@ -147,10 +149,19 @@ export function RevenueClient({
   }
 
   async function handleSendInvoice(invoiceId: string) {
+    setSendingId(invoiceId);
     const result = await sendInvoice(invoiceId);
+    setSendingId(null);
+    setSendMsg(result.error ? { id: invoiceId, text: result.error, ok: false } : { id: invoiceId, text: 'Emailed. Replies go to your email.', ok: true });
     if (!result.error) {
       startTransition(() => router.refresh());
     }
+  }
+
+  async function handleMarkSent(invoiceId: string) {
+    const result = await markInvoiceSent(invoiceId);
+    setSendMsg(result.error ? { id: invoiceId, text: result.error, ok: false } : null);
+    if (!result.error) startTransition(() => router.refresh());
   }
 
   async function handleMarkPaid(invoiceId: string) {
@@ -503,7 +514,8 @@ export function RevenueClient({
                 </thead>
                 <tbody>
                   {initialInvoices.map((inv) => (
-                    <tr key={inv.id} style={{ borderBottom: '1px solid var(--line)' }}>
+                    <Fragment key={inv.id}>
+                    <tr style={{ borderBottom: '1px solid var(--line)' }}>
                       <td style={{ padding: '10px 12px', color: 'var(--fg)', fontWeight: 500, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>{inv.invoice_number}</td>
                       <td style={{ padding: '10px 12px', color: 'var(--fg)' }}>{inv.brand_name}</td>
                       <td style={{ padding: '10px 12px', color: 'var(--fg)', fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>{fmt(inv.amount_cents)}</td>
@@ -530,7 +542,19 @@ export function RevenueClient({
                                   : { background: 'linear-gradient(135deg, #8b5cf6, #ff71a8)', color: '#fff' }),
                               }}
                             >
-                              Send
+                              {sendingId === inv.id ? 'Sending...' : 'Email to brand'}
+                            </button>
+                          )}
+                          {inv.status === 'draft' && (
+                            <button
+                              onClick={() => handleMarkSent(inv.id)}
+                              style={{
+                                height: 28, padding: '0 12px', fontSize: 11, fontWeight: 600,
+                                borderRadius: isNeumorphic ? 10 : 8, cursor: 'pointer',
+                                background: 'transparent', color: 'var(--fg)', border: '1px solid var(--line)',
+                              }}
+                            >
+                              Mark as sent
                             </button>
                           )}
                           {(inv.status === 'sent' || inv.status === 'viewed') && (
@@ -563,6 +587,12 @@ export function RevenueClient({
                         </div>
                       </td>
                     </tr>
+                    {sendMsg?.id === inv.id && (
+                      <tr>
+                        <td colSpan={6} style={{ padding: '6px 12px 10px', fontSize: 13, color: sendMsg.ok ? 'var(--color-good)' : 'var(--color-bad)' }}>{sendMsg.text}</td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

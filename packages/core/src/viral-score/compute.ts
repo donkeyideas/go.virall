@@ -31,6 +31,8 @@ export type ScoreInput = {
   caption: string;
   hashtags: string[];
   scheduled_at?: string;
+  /** The creator's IANA time zone, for the timing signal. */
+  timezone?: string | null;
 };
 
 function status(value: number): 'good' | 'ok' | 'bad' {
@@ -51,7 +53,7 @@ export function computeViralScore(input: ScoreInput): ScoreOutput {
   const hookResult = scoreHookStrength(hook);
   const captionResult = scoreCaptionQuality(caption, platform);
   const formatResult = scoreFormatFit(platform, format);
-  const timingResult = scoreTiming(scheduled_at, platform);
+  const timingResult = scoreTiming(scheduled_at, platform, input.timezone);
   const hashtagResult = scoreHashtags(hashtags, platform);
 
   // Consistency is a placeholder (would need historical data)

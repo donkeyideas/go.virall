@@ -95,6 +95,15 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
             </section>
           )}
 
+          {brief.outlier && (
+            <section style={card}>
+              <p style={label}>Breaking out in your niche</p>
+              <p style={{ margin: '0 0 6px', fontWeight: 600, color: 'var(--ink)' }}>@{brief.outlier.handle} · {brief.outlier.multiple}x their normal</p>
+              <p style={{ margin: '0 0 8px', lineHeight: 1.45 }}>{(brief.outlier.caption ?? '').slice(0, 180) || 'No caption'}</p>
+              {brief.outlier.url && <a href={brief.outlier.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, color: 'var(--ink)' }}>Open post</a>}
+            </section>
+          )}
+
           {brief.scheduledToday.length > 0 && (
             <section style={card}>
               <p style={label}>Planned for today</p>

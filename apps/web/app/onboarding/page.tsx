@@ -149,6 +149,18 @@ export default function OnboardingPage() {
       setSaving(false);
       return;
     }
+    // Chose a paid plan on the pricing page before signing up: go to checkout.
+    try {
+      const raw = localStorage.getItem('gv_pending_plan');
+      if (raw) {
+        localStorage.removeItem('gv_pending_plan');
+        const p = JSON.parse(raw) as { tier?: string; interval?: string };
+        if (p.tier && ['creator', 'pro', 'agency'].includes(p.tier)) {
+          window.location.href = `/settings?tab=billing&upgrade=${p.tier}&interval=${p.interval === 'year' ? 'year' : 'month'}`;
+          return;
+        }
+      }
+    } catch { /* ignore */ }
     window.location.href = '/today';
   }
 

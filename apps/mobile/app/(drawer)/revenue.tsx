@@ -640,7 +640,7 @@ function InvoiceCard({ invoice, onSend, onMarkPaid, onDelete, onPress }: {
                 opacity: pressed ? 0.7 : 1,
               })}
             >
-              <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 12, color: isGlass(t) ? t.violet : '#fff' }}>Mark Sent</Text>
+              <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 12, color: isGlass(t) ? t.violet : '#fff' }}>Email brand</Text>
             </Pressable>
           )}
           {canMarkPaid && (
@@ -1010,7 +1010,7 @@ function InvoiceDetailModal({ invoice, onClose, onSend, onMarkPaid, onDelete, on
                         opacity: pressed ? 0.7 : 1,
                       })}
                     >
-                      <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 14, color: isGlass(t) ? t.violet : '#fff' }}>Mark as Sent</Text>
+                      <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 14, color: isGlass(t) ? t.violet : '#fff' }}>Email invoice to brand</Text>
                     </Pressable>
                   )}
                   {canMarkPaid && (

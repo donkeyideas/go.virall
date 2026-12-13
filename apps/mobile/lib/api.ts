@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { router } from 'expo-router';
 import { supabase } from './auth';
 
 // In dev: Android emulator uses 10.0.2.2, physical devices use the host machine IP.
@@ -69,12 +70,28 @@ export async function apiFetch<T = unknown>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body);
+    const err = new ApiError(res.status, body);
+    if (res.status === 402 && err.code === 'LIMIT_REACHED') openPaywallForLimit(body);
+    throw err;
   }
 
   const json = await res.json();
   // API wraps responses in { data: ... } — unwrap for convenience
   return (json?.data !== undefined ? json.data : json) as T;
+}
+
+// A free user hit a plan limit: show the paywall right there, with why
+// (finding A7, the app half). At most once a minute so retries don't stack it.
+let lastPaywallAt = 0;
+function openPaywallForLimit(body: unknown) {
+  if (Date.now() - lastPaywallAt < 60_000) return;
+  lastPaywallAt = Date.now();
+  const d = (body as { error?: { details?: { resource?: string } } } | null)?.error?.details;
+  try {
+    router.push({ pathname: '/paywall', params: { reason: d?.resource ?? 'limit' } } as never);
+  } catch {
+    // navigation not ready; the screen still shows the error message
+  }
 }
 
 // Convenience methods

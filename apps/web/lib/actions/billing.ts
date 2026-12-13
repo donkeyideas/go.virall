@@ -5,6 +5,7 @@ import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { upsertStripeSubscription, tierOf } from '@/lib/stripe-sync';
 import { track } from '@/lib/track';
+import { sendLifecycle } from '@/lib/lifecycle';
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -17,6 +18,11 @@ const PRICE_MAP: Record<string, string | undefined> = {
   pro: process.env.STRIPE_PRICE_PRO_MONTHLY,
   agency: process.env.STRIPE_PRICE_AGENCY_MONTHLY,
 };
+const YEARLY_PRICE_MAP: Record<string, string | undefined> = {
+  creator: process.env.STRIPE_PRICE_CREATOR_YEARLY,
+  pro: process.env.STRIPE_PRICE_PRO_YEARLY,
+  agency: process.env.STRIPE_PRICE_AGENCY_YEARLY,
+};
 
 const TIER_LABELS: Record<string, string> = {
   creator: 'Creator',
@@ -24,60 +30,129 @@ const TIER_LABELS: Record<string, string> = {
   agency: 'Agency',
 };
 
+type Tier = 'creator' | 'pro' | 'agency';
+type Interval = 'month' | 'year';
+
+/** Free-trial length for first-time subscribers. TRIAL_DAYS=0 turns trials off. */
+function trialDays(): number {
+  const n = Number(process.env.TRIAL_DAYS ?? 7);
+  return Number.isFinite(n) && n > 0 ? Math.min(30, Math.floor(n)) : 0;
+}
+
 /**
- * Creates a Stripe subscription with payment_behavior: "default_incomplete"
- * Returns clientSecret for inline payment via Elements.
+ * Price for a plan and interval: the Stripe price id and amount from
+ * subscription_plans (editable in Admin > Billing), with the old env vars as
+ * a fallback for the monthly price.
  */
-export async function createSubscription(tier: 'creator' | 'pro' | 'agency') {
+async function planPrice(admin: ReturnType<typeof createAdminClient>, tier: Tier, interval: Interval) {
+  const { data: plan } = await admin
+    .from('subscription_plans')
+    .select('name, price_monthly, price_yearly, stripe_price_monthly, stripe_price_yearly')
+    .eq('tier', tier)
+    .maybeSingle();
+  const priceId = interval === 'year'
+    ? plan?.stripe_price_yearly || YEARLY_PRICE_MAP[tier]
+    : plan?.stripe_price_monthly || PRICE_MAP[tier];
+  const amountCents = interval === 'year' ? plan?.price_yearly ?? 0 : plan?.price_monthly ?? 0;
+  return { priceId: priceId || null, amountCents, name: plan?.name ?? TIER_LABELS[tier] ?? tier };
+}
+
+/** What the upgrade screen shows before anyone clicks: price per interval and the trial. */
+export async function getCheckoutOptions(tier: Tier = 'creator') {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: 'Not authenticated' };
-
-  const priceId = PRICE_MAP[tier];
-  if (!priceId) return { error: `No price configured for ${tier}` };
-
-  const stripe = getStripe();
   const admin = createAdminClient();
+  const [m, y] = await Promise.all([planPrice(admin, tier, 'month'), planPrice(admin, tier, 'year')]);
+  const trial = user ? await trialEligible(admin, user.id) : trialDays() > 0;
+  return {
+    name: m.name,
+    monthly: m.priceId ? m.amountCents : null,
+    yearly: y.priceId && y.amountCents > 0 ? y.amountCents : null,
+    trialDays: trial ? trialDays() : 0,
+  };
+}
 
-  // Check for existing subscription
-  const { data: existingSub } = await admin
-    .from('subscriptions')
-    .select('stripe_customer_id, stripe_subscription_id, status')
-    .eq('user_id', user.id)
-    .single();
+/** One trial per person: never on Stripe or Apple before. */
+async function trialEligible(admin: ReturnType<typeof createAdminClient>, userId: string): Promise<boolean> {
+  if (!trialDays()) return false;
+  const [{ data: u }, { data: sub }] = await Promise.all([
+    admin.from('users').select('trial_used_at').eq('id', userId).maybeSingle(),
+    admin.from('subscriptions').select('id, stripe_subscription_id, rc_customer_id').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (u?.trial_used_at) return false;
+  if (sub?.stripe_subscription_id || sub?.rc_customer_id) return false;
+  return true;
+}
 
-  if (existingSub?.status === 'active') {
-    return { error: 'You already have an active subscription' };
-  }
-
-  // Get or create Stripe customer. Reuse one we made on an earlier click
-  // (found by the user_id we tag it with) instead of creating a new one each time.
-  let customerId = existingSub?.stripe_customer_id;
-
+async function getOrCreateCustomer(stripe: Stripe, existing: string | null | undefined, user: { id: string; email?: string | null }) {
+  let customerId = existing ?? null;
   if (!customerId) {
     try {
       const found = await stripe.customers.search({ query: `metadata['user_id']:'${user.id}'`, limit: 1 });
-      customerId = found.data[0]?.id;
+      customerId = found.data[0]?.id ?? null;
     } catch {
       // Search can lag a few seconds behind writes; creating a new customer is safe.
     }
   }
-
   if (!customerId) {
-    const customer = await stripe.customers.create({
-      email: user.email,
-      metadata: { user_id: user.id },
-    });
+    const customer = await stripe.customers.create({ email: user.email ?? undefined, metadata: { user_id: user.id } });
     customerId = customer.id;
   }
+  return customerId;
+}
 
-  // Create subscription with incomplete payment
+/**
+ * Starts checkout for a plan.
+ *
+ * First-time subscribers get a free trial: we only save their card now
+ * (SetupIntent, mode 'setup'), and startTrial() creates the subscription
+ * once the card is confirmed. Nothing is charged until the trial ends, and
+ * nobody gets a trial without a card on file.
+ *
+ * Everyone else pays now (mode 'payment'): a subscription with
+ * payment_behavior "default_incomplete" and the PaymentIntent's secret.
+ */
+export async function createSubscription(tier: Tier, interval: Interval = 'month') {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+
+  const stripe = getStripe();
+  const admin = createAdminClient();
+  const price = await planPrice(admin, tier, interval);
+  if (!price.priceId) return { error: interval === 'year' ? 'Yearly billing isn\u2019t available yet. Choose monthly.' : `No price configured for ${tier}` };
+
+  const { data: existingSub } = await admin
+    .from('subscriptions')
+    .select('stripe_customer_id, stripe_subscription_id, status')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (existingSub?.status === 'active' || existingSub?.status === 'trialing') {
+    return { error: 'You already have an active subscription' };
+  }
+
+  const customerId = await getOrCreateCustomer(stripe, existingSub?.stripe_customer_id, user);
+  const base = { name: price.name, amountCents: price.amountCents, interval, customerId };
+
+  if (await trialEligible(admin, user.id)) {
+    const si = await stripe.setupIntents.create({
+      customer: customerId,
+      usage: 'off_session',
+      payment_method_types: ['card'],
+      metadata: { user_id: user.id, tier, interval },
+    });
+    if (!si.client_secret) return { error: 'Could not start checkout' };
+    void track(user.id, 'checkout_started', { tier, interval, trial: true }, { device: 'web' }, admin);
+    return { success: true, mode: 'setup' as const, clientSecret: si.client_secret, setupIntentId: si.id, subscriptionId: null, trialDays: trialDays(), ...base };
+  }
+
   const subscription = await stripe.subscriptions.create({
     customer: customerId,
-    items: [{ price: priceId }],
+    items: [{ price: price.priceId }],
     payment_behavior: 'default_incomplete',
     payment_settings: { save_default_payment_method: 'on_subscription' },
-    metadata: { user_id: user.id, tier },
+    metadata: { user_id: user.id, tier, interval },
     expand: ['latest_invoice'],
   });
 
@@ -98,14 +173,67 @@ export async function createSubscription(tier: 'creator' | 'pro' | 'agency') {
     return { error: 'Failed to retrieve payment secret' };
   }
 
-  void track(user.id, 'checkout_started', { tier }, { device: 'web' }, admin);
+  void track(user.id, 'checkout_started', { tier, interval, trial: false }, { device: 'web' }, admin);
 
   return {
     success: true,
+    mode: 'payment' as const,
     clientSecret: paymentIntent.client_secret,
     subscriptionId: subscription.id,
-    customerId,
+    setupIntentId: null,
+    trialDays: 0,
+    ...base,
   };
+}
+
+/**
+ * After the card is saved (mode 'setup'): create the trialing subscription
+ * on that card. If the card is removed before the trial ends, Stripe
+ * cancels instead of trying to charge.
+ */
+export async function startTrial(setupIntentId: string) {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+
+  const stripe = getStripe();
+  const admin = createAdminClient();
+  const si = await stripe.setupIntents.retrieve(setupIntentId);
+  if (si.metadata?.user_id !== user.id) return { error: 'This checkout belongs to someone else' };
+  if (si.status !== 'succeeded' || !si.payment_method || !si.customer) return { error: 'Your card wasn\u2019t saved. Please try again.' };
+  if (!(await trialEligible(admin, user.id))) return { error: 'Your free trial was already used' };
+
+  const tier = (si.metadata.tier as Tier) || 'creator';
+  const interval = (si.metadata.interval as Interval) || 'month';
+  const price = await planPrice(admin, tier, interval);
+  if (!price.priceId) return { error: `No price configured for ${tier}` };
+
+  const pm = typeof si.payment_method === 'string' ? si.payment_method : si.payment_method.id;
+  const customer = typeof si.customer === 'string' ? si.customer : si.customer.id;
+  await stripe.customers.update(customer, { invoice_settings: { default_payment_method: pm } });
+
+  const subscription = await stripe.subscriptions.create(
+    {
+      customer,
+      items: [{ price: price.priceId }],
+      default_payment_method: pm,
+      trial_period_days: trialDays(),
+      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+      metadata: { user_id: user.id, tier, interval, trial: 'true' },
+    },
+    { idempotencyKey: `trial-${setupIntentId}` },
+  );
+
+  await admin.from('users').update({ trial_used_at: new Date().toISOString() }).eq('id', user.id);
+  try {
+    await upsertStripeSubscription(admin, user.id, subscription);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Could not start your trial' };
+  }
+  void track(user.id, 'subscribed', { tier, interval, trial: true, source: 'stripe' }, { device: 'web' }, admin);
+  const trialEnd = subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null;
+  await sendLifecycle(admin, 'subscribed', user.id, subscription.id, { plan: price.name, amountCents: price.amountCents, interval, date: trialEnd }).catch(() => {});
+  return { success: true, tier, label: TIER_LABELS[tier] ?? tier, trialEnd: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null };
 }
 
 /**
@@ -142,6 +270,12 @@ export async function activateSubscription(subscriptionId: string) {
 
   if (subscription.status === 'active' || subscription.status === 'trialing') {
     void track(user.id, 'subscribed', { tier, source: 'stripe' }, { device: 'web' }, admin);
+    const item = subscription.items.data[0];
+    await sendLifecycle(admin, 'subscribed', user.id, subscription.id, {
+      plan: TIER_LABELS[tier] ?? tier,
+      amountCents: item?.price?.unit_amount ?? null,
+      interval: item?.price?.recurring?.interval ?? null,
+    }).catch(() => {});
   }
 
   return {

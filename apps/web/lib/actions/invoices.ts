@@ -1,6 +1,7 @@
 'use server';
 
 import { createServerClient } from '@govirall/db/server';
+import { emailInvoice } from '@/lib/notify';
 
 export async function createInvoice(formData: FormData) {
   const supabase = await createServerClient();
@@ -50,6 +51,14 @@ export async function sendInvoice(invoiceId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
+  const { data: inv } = await supabase.from('invoices').select('*').eq('id', invoiceId).eq('user_id', user.id).eq('status', 'draft').maybeSingle();
+  if (!inv) return { error: 'Only draft invoices can be sent' };
+  const { data: me } = await supabase.from('users').select('display_name, email').eq('id', user.id).maybeSingle();
+
+  // Really email it to the brand. If that fails, don't pretend it was sent.
+  const emailed = await emailInvoice(inv, { name: me?.display_name ?? null, email: me?.email ?? user.email ?? null });
+  if (!emailed) return { error: `Couldn't email ${inv.brand_name} at ${inv.brand_email}. Check the address, or send it yourself and use Mark as sent.` };
+
   const { error } = await supabase
     .from('invoices')
     .update({ status: 'sent', sent_at: new Date().toISOString() })
@@ -57,6 +66,21 @@ export async function sendInvoice(invoiceId: string) {
     .eq('user_id', user.id)
     .eq('status', 'draft');
 
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+/** For invoices the creator delivered themselves. */
+export async function markInvoiceSent(invoiceId: string) {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+  const { error } = await supabase
+    .from('invoices')
+    .update({ status: 'sent', sent_at: new Date().toISOString() })
+    .eq('id', invoiceId)
+    .eq('user_id', user.id)
+    .eq('status', 'draft');
   if (error) return { error: error.message };
   return { success: true };
 }

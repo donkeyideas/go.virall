@@ -1,0 +1,32 @@
+name: Scheduled jobs
+
+# Vercel Hobby only runs crons once a day. GitHub runs these for free:
+#  - post reminders every 15 minutes (at the time a creator planned a post)
+#  - account sync every hour (each account still syncs about once a day;
+#    running hourly spreads the work so a few hundred accounts all get done)
+# Needs one repository secret: CRON_SECRET (same value as in Vercel).
+# GitHub can start scheduled runs a few minutes late; that's fine here.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Post reminders
+        run: |
+          curl -fsS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://www.govirall.com/api/cron/reminders
+      - name: Account sync (once an hour)
+        run: |
+          MIN=$(date -u +%M)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$MIN" -lt 15 ]; then
+            curl -fsS -m 300 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              https://www.govirall.com/api/cron/sync-accounts
+          else
+            echo "not the top of the hour, skipping"
+          fi

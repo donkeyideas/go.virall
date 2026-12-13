@@ -23,6 +23,8 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const allPlans = await getPublicPlans();
   const plans = allPlans.filter((p) => p.tier === 'free' || p.tier === 'creator');
+  // First-time subscribers get a free trial (lib/actions/billing.ts).
+  const trialDays = Math.max(0, Math.min(30, Number(process.env.TRIAL_DAYS ?? 7) || 0));
 
   return (
     <main>
@@ -151,6 +153,14 @@ export default async function PricingPage() {
                     /mo
                   </sub>
                 </div>
+                {plan.priceMonthly > 0 && plan.stripePriceYearly && plan.priceYearly > 0 && (
+                  <p style={{ fontSize: 13, marginTop: 10, opacity: 0.8 }}>
+                    or ${(plan.priceYearly / 100).toFixed(0)}/year,{' '}
+                    <Link href={`/signup?plan=${plan.tier}&interval=year`} style={{ color: 'inherit', fontWeight: 600 }}>
+                      save {Math.round((1 - plan.priceYearly / (plan.priceMonthly * 12)) * 100)}%
+                    </Link>
+                  </p>
+                )}
               </div>
               <p
                 style={{ fontSize: 13, lineHeight: 1.5, opacity: 0.8 }}
@@ -191,7 +201,7 @@ export default async function PricingPage() {
               </ul>
               <div style={{ marginTop: 'auto' }}>
                 <Link
-                  href="/signup"
+                  href={plan.priceMonthly === 0 ? '/signup' : `/signup?plan=${plan.tier}`}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -206,8 +216,11 @@ export default async function PricingPage() {
                     textDecoration: 'none',
                   }}
                 >
-                  {plan.priceMonthly === 0 ? 'Start free \u2192' : 'Get started \u2192'}
+                  {plan.priceMonthly === 0 ? 'Start free \u2192' : trialDays ? `Start ${trialDays}-day free trial \u2192` : 'Get started \u2192'}
                 </Link>
+                {plan.priceMonthly > 0 && trialDays > 0 && (
+                  <p style={{ fontSize: 12, marginTop: 10, opacity: 0.7 }}>Card required. Cancel before day {trialDays} and pay nothing.</p>
+                )}
               </div>
             </div>
           ))}

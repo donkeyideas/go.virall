@@ -11,6 +11,11 @@ export default function SignUpClient() {
   const [pending, setPending] = useState<{ platform: string; handle: string } | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    // Picked a paid plan on the pricing page: open checkout after onboarding.
+    const plan = q.get('plan');
+    if (plan && ['creator', 'pro', 'agency'].includes(plan)) {
+      try { localStorage.setItem('gv_pending_plan', JSON.stringify({ tier: plan, interval: q.get('interval') === 'year' ? 'year' : 'month' })); } catch { /* ignore */ }
+    }
     const platform = q.get('platform');
     const handle = q.get('handle');
     if (platform && handle) {

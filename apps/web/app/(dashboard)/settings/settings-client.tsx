@@ -3,16 +3,18 @@
 import { useState, useEffect, useTransition } from 'react';
 import { Input, Badge, ThemedSelect } from '@govirall/ui-web';
 import { updateProfile, uploadAvatar, updateNotificationPrefs, deleteAccount, exportData } from '@/lib/actions/settings';
-import { createSubscription, activateSubscription, cancelSubscription, getSubscriptionDetails } from '@/lib/actions/billing';
+import { createSubscription, activateSubscription, startTrial, cancelSubscription, getSubscriptionDetails } from '@/lib/actions/billing';
 import { useRouter } from 'next/navigation';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { getStripePromise } from '@/lib/stripe-client';
 import { notifyLimit } from '@/lib/limit-prompt';
+import { MediaKitEditor } from '@/components/MediaKitEditor';
 
 const TABS = [
   { id: 'account', label: 'Account' },
   { id: 'platforms', label: 'Connected Platforms' },
   { id: 'billing', label: 'Billing' },
+  { id: 'media-kit', label: 'Media kit' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'api', label: 'API & Automations' },
   { id: 'danger', label: 'Danger Zone' },
@@ -21,12 +23,8 @@ const TABS = [
 const NOTIFICATION_KINDS = [
   { key: 'morning_brief_email', label: 'Morning Brief by email' },
   { key: 'morning_brief_push', label: 'Morning Brief on your phone' },
-  { key: 'score_drops', label: 'Score drops' },
-  { key: 'new_opportunities', label: 'New opportunities' },
-  { key: 'deal_stage_changes', label: 'Deal stage changes' },
-  { key: 'invoice_paid', label: 'Invoice paid' },
-  { key: 'platform_sync_errors', label: 'Platform sync errors' },
-  { key: 'weekly_wins', label: 'Weekly wins' },
+  { key: 'post_reminders_email', label: 'Post reminders by email (when the app is not installed)' },
+  { key: 'product_email', label: 'Emails about your plan and new features' },
 ];
 
 type Profile = {
@@ -66,7 +64,7 @@ export function SettingsClient({
   platforms: Platform[];
   subscription: Subscription;
   theme: string;
-  upgradePlan?: { name: string; price: number; features: string[]; tier: string };
+  upgradePlan?: { name: string; price: number; priceYearly?: number | null; features: string[]; tier: string; trialDays?: number };
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -88,7 +86,7 @@ export function SettingsClient({
     window.addEventListener('hashchange', onHashChange);
     // Read URL search params for platform connection messages
     const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get('tab');
+    const tabParam = params.get('tab') ?? (window.location.hash ? window.location.hash.slice(1) : null);
     if (tabParam && TABS.some((t) => t.id === tabParam)) setActiveTab(tabParam);
     const error = params.get('error');
     const connected = params.get('connected');
@@ -129,10 +127,18 @@ export function SettingsClient({
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingError, setBillingError] = useState('');
   const [paymentModal, setPaymentModal] = useState<{
+    mode: 'setup' | 'payment';
     clientSecret: string;
-    subscriptionId: string;
+    subscriptionId: string | null;
+    setupIntentId: string | null;
     tier: string;
+    name: string;
+    amountCents: number;
+    interval: 'month' | 'year';
+    trialDays: number;
   } | null>(null);
+  const [billingInterval, setBillingInterval] = useState<'month' | 'year'>('month');
+  const [billingNotice, setBillingNotice] = useState('');
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [manageModal, setManageModal] = useState<{
@@ -146,18 +152,24 @@ export function SettingsClient({
   } | null>(null);
   const [manageLoading, setManageLoading] = useState(false);
 
-  async function handleUpgrade(tier: 'creator' | 'pro' | 'agency' = 'creator') {
+  async function handleUpgrade(tier: 'creator' | 'pro' | 'agency' = 'creator', interval: 'month' | 'year' = billingInterval) {
     setBillingLoading(true);
     setBillingError('');
     try {
-      const result = await createSubscription(tier);
-      if (result.error) {
+      const result = await createSubscription(tier, interval);
+      if ('error' in result && result.error) {
         setBillingError(result.error);
-      } else if (result.clientSecret && result.subscriptionId) {
+      } else if ('clientSecret' in result && result.clientSecret) {
         setPaymentModal({
+          mode: result.mode,
           clientSecret: result.clientSecret,
           subscriptionId: result.subscriptionId,
+          setupIntentId: result.setupIntentId,
           tier,
+          name: result.name,
+          amountCents: result.amountCents,
+          interval: result.interval,
+          trialDays: result.trialDays,
         });
       }
     } catch {
@@ -182,14 +194,43 @@ export function SettingsClient({
     setManageLoading(false);
   }
 
-  async function handlePaymentSuccess(subscriptionId: string) {
-    const result = await activateSubscription(subscriptionId);
-    if (result.error) {
+  async function handlePaymentSuccess() {
+    const m = paymentModal;
+    if (!m) return;
+    const result = m.mode === 'setup' && m.setupIntentId
+      ? await startTrial(m.setupIntentId)
+      : m.subscriptionId
+      ? await activateSubscription(m.subscriptionId)
+      : { error: 'Checkout expired. Please try again.' };
+    if ('error' in result && result.error) {
       setBillingError(result.error);
+    } else if (m.mode === 'setup') {
+      setBillingNotice(`Your ${m.trialDays}-day free trial has started. We'll email you before it ends.`);
+    } else {
+      setBillingNotice(`You're on ${m.name}. Thanks for subscribing.`);
     }
     setPaymentModal(null);
     startTransition(() => router.refresh());
   }
+
+  // ?upgrade=creator&interval=year (from the pricing page or an upgrade prompt): open checkout once.
+  const [autoUpgradeDone, setAutoUpgradeDone] = useState(false);
+  useEffect(() => {
+    if (autoUpgradeDone) return;
+    const q = new URLSearchParams(window.location.search);
+    const up = q.get('upgrade');
+    if (!up) return;
+    setAutoUpgradeDone(true);
+    const interval = q.get('interval') === 'year' ? 'year' : 'month';
+    setBillingInterval(interval);
+    setActiveTab('billing');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('upgrade');
+    url.searchParams.delete('interval');
+    window.history.replaceState({}, '', url.toString());
+    if (!subscription && (up === 'creator' || up === 'pro' || up === 'agency')) void handleUpgrade(up, interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoUpgradeDone]);
 
   const isEditorial = activeTheme === 'neon-editorial';
   const isNeumorphic = activeTheme === 'neumorphic';
@@ -951,12 +992,20 @@ export function SettingsClient({
                 </div>
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
                   {subscription
-                    ? subscription.status === 'canceling'
+                    ? subscription.status === 'trialing'
+                      ? `Free trial until ${subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : 'soon'}, then your plan starts. Cancel any time before.`
+                      : subscription.status === 'canceling'
                       ? `Access until ${subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : 'period end'}`
                       : `Renews ${subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : 'soon'}`
-                    : '10 viral scores per month. Upgrade for unlimited.'}
+                    : 'Free plan: limited AI generations and strategist messages. Upgrade for unlimited.'}
                 </p>
               </div>
+
+              {billingNotice && (
+                <div style={{ padding: '10px 16px', borderRadius: 12, marginBottom: 16, fontSize: 13, color: 'var(--color-good)', border: '1px solid var(--color-good)' }}>
+                  {billingNotice}
+                </div>
+              )}
 
               {billingError && (
                 <div style={{
@@ -975,8 +1024,25 @@ export function SettingsClient({
                   <div>
                     <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--fg)', marginBottom: 4 }}>{upgradePlan.name} Plan</p>
                     <p style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: isEditorial ? 900 : 500, color: 'var(--fg)' }}>
-                      ${(upgradePlan.price / 100).toFixed(0)}<span style={{ fontSize: 14, fontWeight: 400, color: 'var(--muted)' }}>/mo</span>
+                      {billingInterval === 'year' && upgradePlan.priceYearly
+                        ? <>${(upgradePlan.priceYearly / 100).toFixed(0)}<span style={{ fontSize: 14, fontWeight: 400, color: 'var(--muted)' }}>/yr</span></>
+                        : <>${(upgradePlan.price / 100).toFixed(0)}<span style={{ fontSize: 14, fontWeight: 400, color: 'var(--muted)' }}>/mo</span></>}
                     </p>
+                    {upgradePlan.priceYearly ? (
+                      <div role="radiogroup" aria-label="Billing period" style={{ display: 'inline-flex', marginTop: 10, border: '1px solid var(--line)', borderRadius: 999, overflow: 'hidden' }}>
+                        {(['month', 'year'] as const).map((iv) => (
+                          <button
+                            key={iv}
+                            role="radio"
+                            aria-checked={billingInterval === iv}
+                            onClick={() => setBillingInterval(iv)}
+                            style={{ padding: '6px 14px', fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer', background: billingInterval === iv ? 'var(--fg)' : 'transparent', color: billingInterval === iv ? 'var(--bg)' : 'var(--fg)' }}
+                          >
+                            {iv === 'month' ? 'Monthly' : `Yearly, save ${Math.round((1 - upgradePlan.priceYearly! / (upgradePlan.price * 12)) * 100)}%`}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                   <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {upgradePlan.features.map((f) => (
@@ -986,11 +1052,14 @@ export function SettingsClient({
                     ))}
                   </ul>
                   <button
-                    onClick={() => handleUpgrade(upgradePlan.tier as 'creator' | 'pro' | 'agency')}
+                    onClick={() => {
+                      void fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'upgrade_clicked', properties: { tier: upgradePlan.tier, interval: billingInterval, source: 'settings' } }) }).catch(() => {});
+                      handleUpgrade(upgradePlan.tier as 'creator' | 'pro' | 'agency', billingInterval);
+                    }}
                     disabled={billingLoading}
                     style={{ ...btnPrimary, width: '100%', height: 44, fontSize: 15, opacity: billingLoading ? 0.6 : 1, cursor: billingLoading ? 'wait' : 'pointer' }}
                   >
-                    {billingLoading ? 'Loading...' : `Upgrade to ${upgradePlan.name}`}
+                    {billingLoading ? 'Loading...' : upgradePlan.trialDays ? `Start ${upgradePlan.trialDays}-day free trial` : `Upgrade to ${upgradePlan.name}`}
                   </button>
                 </div>
               )}
@@ -1024,6 +1093,10 @@ export function SettingsClient({
               )}
 
             </div>
+          )}
+
+          {activeTab === 'media-kit' && (
+            <MediaKitEditor cardStyle={cardStyle} headingStyle={tabHeadingStyle} itemStyle={innerItemStyle} />
           )}
 
           {/* Notifications */}
@@ -1125,9 +1198,12 @@ export function SettingsClient({
       {paymentModal && (
         <PaymentModal
           clientSecret={paymentModal.clientSecret}
-          subscriptionId={paymentModal.subscriptionId}
-          tier={paymentModal.tier}
-          onSuccess={() => handlePaymentSuccess(paymentModal.subscriptionId)}
+          mode={paymentModal.mode}
+          name={paymentModal.name}
+          amountCents={paymentModal.amountCents}
+          interval={paymentModal.interval}
+          trialDays={paymentModal.trialDays}
+          onSuccess={handlePaymentSuccess}
           onClose={() => setPaymentModal(null)}
           isEditorial={isEditorial}
           isNeumorphic={isNeumorphic}
@@ -1391,16 +1467,22 @@ function ModalOverlay({
 
 function PaymentModal({
   clientSecret,
-  subscriptionId,
-  tier,
+  mode,
+  name,
+  amountCents,
+  interval,
+  trialDays,
   onSuccess,
   onClose,
   isEditorial,
   isNeumorphic,
 }: {
   clientSecret: string;
-  subscriptionId: string;
-  tier: string;
+  mode: 'setup' | 'payment';
+  name: string;
+  amountCents: number;
+  interval: 'month' | 'year';
+  trialDays: number;
   onSuccess: () => void;
   onClose: () => void;
   isEditorial: boolean;
@@ -1477,10 +1559,12 @@ function PaymentModal({
             marginBottom: 4,
           }}
         >
-          Subscribe to Pro{isEditorial ? '.' : ''}
+          {mode === 'setup' ? `Start your free ${trialDays}-day trial` : `Subscribe to ${name}`}{isEditorial ? '.' : ''}
         </h3>
-        <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 24 }}>
-          $29/month &middot; Cancel anytime
+        <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 24, lineHeight: 1.5 }}>
+          {mode === 'setup'
+            ? `$0 today. Then $${(amountCents / 100).toFixed(amountCents % 100 ? 2 : 0)}/${interval === 'year' ? 'year' : 'month'} for ${name} unless you cancel. We'll email you before you're charged.`
+            : `$${(amountCents / 100).toFixed(amountCents % 100 ? 2 : 0)}/${interval === 'year' ? 'year' : 'month'} \u00b7 Cancel anytime`}
         </p>
 
         <Elements
@@ -1491,7 +1575,7 @@ function PaymentModal({
           }}
         >
           <PaymentForm
-            subscriptionId={subscriptionId}
+            mode={mode}
             onSuccess={onSuccess}
             isEditorial={isEditorial}
             isNeumorphic={isNeumorphic}
@@ -1503,12 +1587,12 @@ function PaymentModal({
 }
 
 function PaymentForm({
-  subscriptionId,
+  mode,
   onSuccess,
   isEditorial,
   isNeumorphic,
 }: {
-  subscriptionId: string;
+  mode: 'setup' | 'payment';
   onSuccess: () => void;
   isEditorial: boolean;
   isNeumorphic: boolean;
@@ -1525,10 +1609,9 @@ function PaymentForm({
     setLoading(true);
     setError('');
 
-    const { error: confirmError } = await stripe.confirmPayment({
-      elements,
-      redirect: 'if_required',
-    });
+    const { error: confirmError } = mode === 'setup'
+      ? await stripe.confirmSetup({ elements, redirect: 'if_required' })
+      : await stripe.confirmPayment({ elements, redirect: 'if_required' });
 
     if (confirmError) {
       setError(confirmError.message ?? 'Payment failed. Please try again.');
@@ -1583,7 +1666,7 @@ function PaymentForm({
             : { background: 'linear-gradient(135deg, #8b5cf6, #ff71a8)', color: '#fff' }),
         }}
       >
-        {loading ? 'Processing...' : 'Subscribe'}
+        {loading ? 'Processing...' : mode === 'setup' ? 'Start free trial' : 'Subscribe'}
       </button>
 
       <p style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginTop: 12 }}>

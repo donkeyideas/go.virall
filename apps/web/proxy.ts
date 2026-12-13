@@ -71,7 +71,16 @@ export async function proxy(request: NextRequest) {
   // Redirect authenticated users away from auth pages
   if (user && AUTH_ROUTES.some((r) => pathname.startsWith(r))) {
     const url = request.nextUrl.clone();
+    // Came from a pricing "Start trial" button while signed in: straight to checkout.
+    const plan = request.nextUrl.searchParams.get('plan');
+    if (plan && ['creator', 'pro', 'agency'].includes(plan)) {
+      const interval = request.nextUrl.searchParams.get('interval') === 'year' ? 'year' : 'month';
+      url.pathname = '/settings';
+      url.search = `?tab=billing&upgrade=${plan}&interval=${interval}`;
+      return NextResponse.redirect(url);
+    }
     url.pathname = '/today';
+    url.search = '';
     return NextResponse.redirect(url);
   }
 

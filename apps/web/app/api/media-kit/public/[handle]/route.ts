@@ -26,7 +26,7 @@ export async function GET(
     .from('media_kits')
     .select('*')
     .eq('user_id', user.id)
-    .eq('published', true)
+    .eq('public', true)
     .single();
 
   if (!kit) {

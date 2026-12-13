@@ -2,6 +2,7 @@ import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { SettingsClient } from './settings-client';
 import { getPublicPlans } from '../../../lib/actions/admin/plans';
+import { getCheckoutOptions } from '@/lib/actions/billing';
 
 export default async function SettingsPage() {
   const supabase = await createServerClient();
@@ -51,6 +52,7 @@ export default async function SettingsPage() {
 
   const plans = await getPublicPlans();
   const upgradePlan = plans.find((p) => p.tier === 'creator') ?? plans[1];
+  const checkout = await getCheckoutOptions('creator').catch(() => null);
 
   return (
     <SettingsClient
@@ -58,7 +60,7 @@ export default async function SettingsPage() {
       platforms={platforms}
       subscription={subscription}
       theme={theme}
-      upgradePlan={upgradePlan ? { name: upgradePlan.name, price: upgradePlan.priceMonthly, features: upgradePlan.features, tier: upgradePlan.tier } : undefined}
+      upgradePlan={upgradePlan ? { name: upgradePlan.name, price: upgradePlan.priceMonthly, priceYearly: upgradePlan.stripePriceYearly && upgradePlan.priceYearly > 0 ? upgradePlan.priceYearly : null, features: upgradePlan.features, tier: upgradePlan.tier, trialDays: checkout?.trialDays ?? 0 } : undefined}
     />
   );
 }

@@ -3,6 +3,7 @@ import { createAdminClient } from '@govirall/db/admin';
 import { getOrBuildBrief } from '@/lib/brief';
 import { briefEmail, emailConfigured, sendEmail, sendPush } from '@/lib/notify';
 import { track } from '@/lib/track';
+import { sendLifecycle } from '@/lib/lifecycle';
 
 export const maxDuration = 300;
 
@@ -140,6 +141,22 @@ export async function GET(req: NextRequest) {
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
+  // Win-back: plans that ended 7-21 days ago, person still on Free. Once per subscription.
+  let winback = 0;
+  const { data: ended } = await admin
+    .from('subscriptions')
+    .select('id, user_id, tier, updated_at')
+    .eq('status', 'canceled')
+    .gte('updated_at', new Date(now - 21 * 86400_000).toISOString())
+    .lte('updated_at', new Date(now - 7 * 86400_000).toISOString())
+    .limit(200);
+  for (const s of ended ?? []) {
+    const { data: u } = await admin.from('users').select('subscription_tier').eq('id', s.user_id).maybeSingle();
+    if (u?.subscription_tier && u.subscription_tier !== 'free') continue;
+    const plan = s.tier === 'pro' ? 'Pro' : s.tier === 'agency' ? 'Agency' : 'Creator';
+    if (await sendLifecycle(admin, 'winback', s.user_id, s.id, { plan }).catch(() => false)) winback++;
+  }
+
   return NextResponse.json({
     eligible: eligible.length,
     emailed,
@@ -147,6 +164,7 @@ export async function GET(req: NextRequest) {
     skipped,
     failed,
     notReached: Math.max(0, eligible.length - next),
+    winback,
     emailConfigured: emailConfigured(),
     seconds: Math.round((Date.now() - started) / 1000),
   });
