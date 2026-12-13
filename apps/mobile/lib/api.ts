@@ -84,6 +84,10 @@ export async function apiFetch<T = unknown>(
 // (finding A7, the app half). At most once a minute so retries don't stack it.
 let lastPaywallAt = 0;
 function openPaywallForLimit(body: unknown) {
+  // Android has no in-app purchase yet (Google Play rules don't allow pointing
+  // to the website without enrolling in a Play program), so a paywall there
+  // would be a dead end. The screen shows the server's limit message instead.
+  if (Platform.OS === 'android') return;
   if (Date.now() - lastPaywallAt < 60_000) return;
   lastPaywallAt = Date.now();
   const d = (body as { error?: { details?: { resource?: string } } } | null)?.error?.details;

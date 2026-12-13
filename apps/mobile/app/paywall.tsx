@@ -288,11 +288,17 @@ export default function PaywallScreen() {
           ) : (
             <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: t.fontBody, color: '#fff' }}>
               {isAndroid
-                ? 'Not available on Android yet'
+                ? 'Not available in the Android app yet'
                 : `Subscribe to ${selectedPlan.charAt(0).toUpperCase() + selectedPlan.slice(1)}`}
             </Text>
           )}
         </Pressable>
+
+        {isAndroid && (
+          <Text style={{ fontSize: 13, color: muted, fontFamily: t.fontBody, textAlign: 'center', lineHeight: 19, marginBottom: 8 }}>
+            Already have a plan? It works here when you sign in with the same account.
+          </Text>
+        )}
 
         {/* Restore purchases */}
         {Platform.OS === 'ios' && (
