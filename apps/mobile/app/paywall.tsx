@@ -95,6 +95,15 @@ export default function PaywallScreen() {
   const priceString = product?.localizedPrice
     || (product?.price != null ? `$${Number(product.price).toFixed(2)}` : null);
 
+  // Yearly saving from the real store prices (it was hardcoded at 20%).
+  const priceOf = (id: string) => {
+    const p = iap.getSubscription(id)?.price;
+    return p != null ? Number(p) : null;
+  };
+  const m = priceOf(`com.govirall.${selectedPlan}.monthly`);
+  const y = priceOf(`com.govirall.${selectedPlan}.yearly`);
+  const yearlySave = m && y && m * 12 > y ? Math.round((1 - y / (m * 12)) * 100) : null;
+
   const handlePurchase = useCallback(async () => {
     if (!product) {
       Alert.alert('Subscription Unavailable', 'Subscriptions are loading. Please try again.');
@@ -181,7 +190,7 @@ export default function PaywallScreen() {
                 fontFamily: t.fontBody,
                 color: interval === int ? (isEditorial(t) ? t.bg : '#fff') : muted,
               }}>
-                {int === 'monthly' ? 'Monthly' : 'Yearly (Save 20%)'}
+                {int === 'monthly' ? 'Monthly' : yearlySave ? `Yearly (Save ${yearlySave}%)` : 'Yearly'}
               </Text>
             </Pressable>
           ))}

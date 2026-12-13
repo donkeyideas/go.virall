@@ -226,6 +226,9 @@ export default async function PricingPage() {
           ))}
           <CustomPlanCard />
         </div>
+        <p style={{ maxWidth: 640, margin: '28px auto 0', textAlign: 'center', fontSize: 13, lineHeight: 1.6, opacity: 0.7 }}>
+          Prices shown are for subscribing on the web. In the iPhone and Android apps the same plan costs a little more, because Apple and Google take a fee on every subscription. Subscribe here and it works in the app too.
+        </p>
       </section>
 
       {/* FAQ-style section */}

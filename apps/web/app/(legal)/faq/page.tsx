@@ -19,7 +19,7 @@ const FAQS = [
   },
   {
     q: 'Is Go Virall free?',
-    a: 'Yes. The free plan includes 1 connected account, 10 analyses per month, 5 content generations, and 5 AI strategist messages per day. You can upgrade to the Creator plan ($29/mo) for unlimited access. The app is available on the web, iOS, and Android.',
+    a: 'Yes. The free plan includes 1 connected account, 10 analyses per month, 5 content generations, and 5 AI strategist messages per day. You can upgrade to Creator for unlimited access: $19 a month or $149 a year on the web. Subscribing inside the iPhone or Android app costs a little more because Apple and Google take a fee; it\u2019s the same plan either way, and you can always subscribe at govirall.com.',
   },
   {
     q: 'What platforms do you support?',

@@ -53,7 +53,17 @@ async function planPrice(admin: ReturnType<typeof createAdminClient>, tier: Tier
   const priceId = interval === 'year'
     ? plan?.stripe_price_yearly || YEARLY_PRICE_MAP[tier]
     : plan?.stripe_price_monthly || PRICE_MAP[tier];
-  const amountCents = interval === 'year' ? plan?.price_yearly ?? 0 : plan?.price_monthly ?? 0;
+  let amountCents = interval === 'year' ? plan?.price_yearly ?? 0 : plan?.price_monthly ?? 0;
+  // What Stripe will actually charge wins over the number typed in the plans
+  // table, so the checkout can never show one price and charge another.
+  if (priceId) {
+    try {
+      const p = await getStripe().prices.retrieve(priceId);
+      if (p.unit_amount != null) amountCents = p.unit_amount;
+    } catch {
+      // keep the table's number
+    }
+  }
   return { priceId: priceId || null, amountCents, name: plan?.name ?? TIER_LABELS[tier] ?? tier };
 }
 
