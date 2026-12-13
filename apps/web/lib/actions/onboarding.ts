@@ -2,6 +2,7 @@
 
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
+import { track } from '@/lib/track';
 
 export async function completeOnboarding(data: {
   theme: string;
@@ -74,5 +75,6 @@ export async function completeOnboarding(data: {
     };
   }
 
+  void track(user.id, 'onboarding_completed', { mission: mission || null }, { device: 'web' }, admin);
   return { success: true };
 }

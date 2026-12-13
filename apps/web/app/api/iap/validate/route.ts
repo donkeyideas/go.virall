@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@govirall/db/admin';
 import { AppleJwsError, looksLikeJws, txTag, verifyAppleTransaction } from '@/lib/apple-jws';
 import { AppleLinkError, applyAppleTransaction } from '@/lib/apple-subscription';
+import { deviceFrom, track } from '@/lib/track';
 
 /**
  * POST /api/iap/validate
@@ -51,6 +52,9 @@ export const POST = handleRoute(async ({ req, userId }) => {
     const admin = createAdminClient();
     const result = await applyAppleTransaction(admin, userId, tx);
     console.info('[iap/validate] ok', { tx: txTag(tx.originalTransactionId), env: tx.environment, tier: result.tier });
+    if (result.tier && result.tier !== 'free') {
+      void track(userId, 'subscribed', { tier: result.tier, source: 'apple', product: tx.productId, env: tx.environment }, deviceFrom(req.headers), admin);
+    }
     return { success: true, tier: result.tier, expiresAt: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null };
   } catch (err) {
     if (err instanceof AppleLinkError) throw ApiError.conflict(err.message);

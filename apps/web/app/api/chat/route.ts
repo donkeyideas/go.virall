@@ -2,6 +2,8 @@ import { handleRoute, parseBody, ApiError } from '../_lib/handler';
 import { createAdminClient } from '@govirall/db/admin';
 import { aiChat } from '@govirall/core';
 import { z } from 'zod';
+import { assertWithinLimit } from '@/lib/usage-limits';
+import { deviceFrom, track } from '@/lib/track';
 
 const ChatInput = z.object({
   message: z.string().min(1).max(2000),
@@ -42,6 +44,11 @@ export const POST = handleRoute(async ({ req, userId }) => {
   const { message } = await parseBody(req, ChatInput);
 
   const admin = createAdminClient();
+  const ctx = deviceFrom(req.headers);
+
+  // Free plan: N strategist messages per rolling 24h (subscription_plans.max_ai_messages).
+  const usage = await assertWithinLimit(admin, userId, 'aiMessages', ctx);
+  void track(userId, 'chat_message_sent', { tier: usage.tier }, ctx, admin);
 
   // Save user message immediately
   await admin.from('chat_messages').insert({
@@ -52,7 +59,7 @@ export const POST = handleRoute(async ({ req, userId }) => {
 
   // Fetch ALL user context for truly personalized responses
   const [profileRes, platformsRes, smoRes, dealsRes, invoicesRes, postsRes, mediaKitRes, snapshotsRes] = await Promise.all([
-    admin.from('users').select('display_name, bio, avatar_url, handle, mission, created_at').eq('id', userId).single(),
+    admin.from('users').select('display_name, bio, avatar_url, handle, mission, created_at, subscription_tier').eq('id', userId).single(),
     admin.from('platform_accounts_safe').select('platform, platform_username, follower_count, following_count, post_count, sync_status').eq('user_id', userId),
     admin.from('smo_scores').select('score, factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization').eq('user_id', userId).order('computed_at', { ascending: false }).limit(1).single(),
     admin.from('deals').select('id, brand_name, title, amount_cents, stage, updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(20),
@@ -212,7 +219,7 @@ ${chatHistory || '(first message)'}
 5. Guide to app features when relevant: Compose (write and score posts), Ideas (brainstorm content ideas), Captions (generate captions), Scripts (write video scripts), Bio (optimize profile bios), Audience (analytics and competitors), Revenue (deals and invoices), Settings (connect platforms), Go Virall (viral momentum tracker), SMO Score (optimization analysis). CRITICAL: Never use "Studio >" or path-style navigation like "Studio > Ideas". Each page is standalone — just say the page name directly (e.g. "check out the Ideas page"). Never expose internal paths, URLs, file routes, or code structure.
 6. Plain text only. No markdown, no asterisks, no hashtags, no bullet lists, no backticks. Write like a knowledgeable friend texting.
 7. Never hallucinate data. If something is 0 or not available, say so honestly.
-8. NEVER mention plans, pricing, subscriptions, upgrades, tiers, premium features, or anything related to payments. All features are fully available. Do not suggest the user upgrade or pay for anything.
+8. The creator is on the ${(profileRes.data?.subscription_tier ?? 'free') === 'free' ? 'Free plan (limited AI generations and strategist messages)' : `${profileRes.data?.subscription_tier} plan (unlimited)`}. Do not bring up plans or upgrading on your own. If they ask about limits, plans or what paying gets them, answer in one sentence: the Creator plan removes the free limits, and they can see plans in Settings. Never quote prices and never include links.
 
 User message: ${message}`;
 
@@ -242,5 +249,6 @@ User message: ${message}`;
   return {
     reply: cleanReply,
     provider: response.provider,
+    usage: { remaining: usage.remaining === null ? null : Math.max(0, usage.remaining - 1), limit: usage.limit },
   };
 });

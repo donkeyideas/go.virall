@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { PLATFORM_CHAR_LIMITS, PLATFORM_CONTENT_FORMATS } from '@govirall/core';
 import { ThemedSelect, AccountPicker } from '@govirall/ui-web';
+import { notifyLimit } from '@/lib/limit-prompt';
 
 type PlatformAccount = {
   id: string;
@@ -122,6 +123,7 @@ export function IdeasClient({ theme, platforms }: Props) {
       });
       const json = await res.json();
       if (json.error) {
+        notifyLimit(json.error);
         setError(json.error.message || 'Generation failed.');
       } else {
         const data = json.data?.data ?? json.data ?? {};

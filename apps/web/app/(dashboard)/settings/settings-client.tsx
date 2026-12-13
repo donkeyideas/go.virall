@@ -7,6 +7,7 @@ import { createSubscription, activateSubscription, cancelSubscription, getSubscr
 import { useRouter } from 'next/navigation';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { getStripePromise } from '@/lib/stripe-client';
+import { notifyLimit } from '@/lib/limit-prompt';
 
 const TABS = [
   { id: 'account', label: 'Account' },
@@ -409,6 +410,7 @@ export function SettingsClient({
       });
       const json = await res.json();
       if (!res.ok) {
+        notifyLimit(json?.error);
         setPlatformMsg({ type: 'error', text: json?.error?.message || 'Failed to add platform.' });
       } else {
         setPlatformMsg({ type: 'success', text: `${json.data?.profile?.displayName || username} connected with ${json.data?.profile?.followersCount?.toLocaleString() ?? 0} followers!` });

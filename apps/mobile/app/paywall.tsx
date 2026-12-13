@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { useTokens, isGlass, isEditorial, isNeumorphic } from '@/lib/theme';
 import { useIAPSubscription } from '@/lib/useIAPSubscription';
 import { TIER_TO_PRODUCTS, APPLE_SUBSCRIPTIONS_URL } from '@/lib/iap';
+import { api } from '@/lib/api';
 import { ThemedCard } from '@/components/ui/ThemedCard';
 import { IconX, IconCheck, IconCrown, IconShield } from '@/components/icons/Icons';
 
@@ -59,6 +60,11 @@ export default function PaywallScreen() {
   const fg = isGlass(t) ? t.fg : isEditorial(t) ? t.ink : t.fg;
   const muted = t.muted;
   const accent = isGlass(t) ? t.violet : isEditorial(t) ? t.ink : '#7c3aed';
+
+  // Funnel: count paywall opens (best effort).
+  useEffect(() => {
+    api.post('/events', { event: 'paywall_viewed', properties: { source: 'app' } }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (iap.connected) {

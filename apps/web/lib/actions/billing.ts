@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { upsertStripeSubscription, tierOf } from '@/lib/stripe-sync';
+import { track } from '@/lib/track';
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -97,6 +98,8 @@ export async function createSubscription(tier: 'creator' | 'pro' | 'agency') {
     return { error: 'Failed to retrieve payment secret' };
   }
 
+  void track(user.id, 'checkout_started', { tier }, { device: 'web' }, admin);
+
   return {
     success: true,
     clientSecret: paymentIntent.client_secret,
@@ -135,6 +138,10 @@ export async function activateSubscription(subscriptionId: string) {
     await upsertStripeSubscription(admin, user.id, subscription);
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'Could not activate subscription' };
+  }
+
+  if (subscription.status === 'active' || subscription.status === 'trialing') {
+    void track(user.id, 'subscribed', { tier, source: 'stripe' }, { device: 'web' }, admin);
   }
 
   return {
@@ -183,6 +190,7 @@ export async function cancelSubscription() {
     .eq('user_id', user.id);
   if (error) return { error: error.message };
 
+  void track(user.id, 'subscription_canceled', { source: 'stripe' }, { device: 'web' }, admin);
   return { success: true };
 }
 

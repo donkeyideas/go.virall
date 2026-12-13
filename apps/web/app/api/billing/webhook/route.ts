@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createAdminClient } from '@govirall/db/admin';
 import { upsertStripeSubscription, userIdForSubscription } from '@/lib/stripe-sync';
+import { track } from '@/lib/track';
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -125,6 +126,7 @@ async function handle(stripe: Stripe, admin: Admin, event: Stripe.Event) {
         console.warn('[Stripe] payment failed for unknown customer', customerId);
         return;
       }
+      void track(row.user_id, 'payment_failed', { source: 'stripe' }, { device: 'server' }, admin);
       // In-app notice. Email for this lands with the email work in Phase 3.
       await admin.from('notifications').insert({
         user_id: row.user_id,

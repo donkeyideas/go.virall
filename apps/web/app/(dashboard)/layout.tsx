@@ -3,6 +3,8 @@ import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { redirect } from 'next/navigation';
 import { DashboardShell } from '@govirall/ui-web';
+import { LimitPrompt } from '@/components/LimitPrompt';
+import { touchLastSeen } from '@/lib/track';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -35,6 +37,9 @@ export default async function DashboardLayout({
     redirect('/onboarding');
   }
 
+  // Activity for the funnel ("came back"). Throttled to one write per 10 minutes.
+  void touchLastSeen(user.id, admin);
+
   const theme = profile?.theme ?? 'glassmorphic';
 
   return (
@@ -56,6 +61,7 @@ export default async function DashboardLayout({
         isAdmin={profile?.role === 'admin'}
       >
         {children}
+        <LimitPrompt />
       </DashboardShell>
     </>
   );

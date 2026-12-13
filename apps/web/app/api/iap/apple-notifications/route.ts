@@ -8,6 +8,7 @@ import {
   verifyAppleTransaction,
 } from '@/lib/apple-jws';
 import { applyAppleTransaction } from '@/lib/apple-subscription';
+import { track } from '@/lib/track';
 
 /**
  * POST /api/iap/apple-notifications
@@ -113,6 +114,8 @@ export async function POST(req: NextRequest) {
       statusOverride,
     });
     console.info('[apple-notifications] applied', { type, subtype: note.subtype, tx: txTag(tx.originalTransactionId), tier: result.tier });
+    if (statusOverride === 'canceled') void track(userId, 'subscription_canceled', { source: 'apple', type }, { device: 'server' }, admin);
+    else if (statusOverride === 'past_due') void track(userId, 'payment_failed', { source: 'apple' }, { device: 'server' }, admin);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[apple-notifications] failed to apply', type, err);

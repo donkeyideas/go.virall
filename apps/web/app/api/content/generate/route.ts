@@ -2,11 +2,17 @@ import { handleRoute, parseBody } from '@/app/api/_lib/handler';
 import { GenerateContentInput } from '@govirall/api-types';
 import { generateContentAI } from '@govirall/core';
 import { createAdminClient } from '@govirall/db/admin';
+import { assertWithinLimit } from '@/lib/usage-limits';
+import { deviceFrom, track } from '@/lib/track';
 
 export const POST = handleRoute(async ({ req, userId }) => {
   const body = await parseBody(req, GenerateContentInput);
 
   const admin = createAdminClient();
+  const ctx = deviceFrom(req.headers);
+
+  // Free plan: N generations per month (subscription_plans.max_content_gens).
+  const usage = await assertWithinLimit(admin, userId, 'contentGens', ctx);
 
   // Build queries — filter posts to selected account when provided
   let postsQuery = admin
@@ -125,5 +131,8 @@ export const POST = handleRoute(async ({ req, userId }) => {
     // Ignore DB errors — results still returned
   }
 
-  return result;
+  void track(userId, 'content_generated', { contentType: body.contentType, platform: body.platform, tier: usage.tier }, ctx, admin);
+
+  // remaining counts this generation; null means unlimited.
+  return { ...result, usage: { remaining: usage.remaining === null ? null : Math.max(0, usage.remaining - 1), limit: usage.limit } };
 });

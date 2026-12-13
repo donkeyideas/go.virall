@@ -3,6 +3,7 @@ import { createAdminClient } from '@govirall/db/admin';
 import { scrapeProfile, calcEngagement } from '@govirall/core';
 import { recomputeSmo } from '@/lib/recompute-smo';
 import { z } from 'zod';
+import { deviceFrom, track } from '@/lib/track';
 
 const AddPlatformInput = z.object({
   platform: z.enum(['instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'facebook', 'twitch']),
@@ -17,6 +18,7 @@ export const POST = handleRoute(async ({ req, userId }) => {
   const { platform, username } = await parseBody(req, AddPlatformInput);
 
   const admin = createAdminClient();
+  const ctx = deviceFrom(req.headers);
 
   // Check account limit based on subscription tier
   const [{ count: currentCount }, { data: userRow }] = await Promise.all([
@@ -30,7 +32,14 @@ export const POST = handleRoute(async ({ req, userId }) => {
     maxAccounts = Math.max(maxAccounts, userRow.free_platform_override);
   }
   if (maxAccounts !== -1 && (currentCount ?? 0) >= maxAccounts) {
-    throw ApiError.badRequest(`Your ${tier} plan allows up to ${maxAccounts} account${maxAccounts === 1 ? '' : 's'}. Upgrade to add more.`);
+    void track(userId, 'limit_reached', { resource: 'platforms', limit: maxAccounts, tier }, ctx, admin);
+    // 402 LIMIT_REACHED opens the upgrade prompt on the web.
+    throw new ApiError(
+      402,
+      'LIMIT_REACHED',
+      `Your ${tier} plan allows up to ${maxAccounts} connected account${maxAccounts === 1 ? '' : 's'}. Upgrade to add more.`,
+      { resource: 'platforms', limit: maxAccounts, used: currentCount ?? 0, tier },
+    );
   }
 
   // Scrape public profile (20s hard cap)
@@ -39,6 +48,7 @@ export const POST = handleRoute(async ({ req, userId }) => {
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
   ]);
   if (!profile) {
+    void track(userId, 'account_connect_failed', { platform, reason: 'not_found_or_blocked' }, ctx, admin);
     // Show cleaned handle in error, not the raw URL
     const cleanHandle = username.replace(/^@/, '').replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '') || username;
     throw ApiError.badRequest(
@@ -100,6 +110,8 @@ export const POST = handleRoute(async ({ req, userId }) => {
   }
 
   if (error) throw ApiError.badRequest(error.message);
+
+  void track(userId, 'account_connected', { platform, followers: profile.followersCount ?? null, isNew: !existing }, ctx, admin);
 
   // Compute SMO score for this account in background (don't block the response)
   recomputeSmo(userId, data!.id, admin).catch(() => {});

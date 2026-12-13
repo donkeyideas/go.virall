@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Input, AccountPicker } from '@govirall/ui-web';
 import { createPost, updatePost } from '@/lib/actions/posts';
+import { notifyLimit } from '@/lib/limit-prompt';
 
 const PLATFORM_TABS = [
   { id: 'instagram', label: 'Instagram' },
@@ -308,6 +309,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [] }
       });
       const json = await res.json();
       if (!res.ok || json.error) {
+        notifyLimit(json.error);
         setGenError(json.error?.message || json.error || `Error ${res.status}`);
       } else {
         const captions = json.data?.data?.captions;

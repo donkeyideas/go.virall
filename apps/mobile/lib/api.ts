@@ -59,6 +59,8 @@ export async function apiFetch<T = unknown>(
   const token = await getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    // Lets the server tag funnel events by platform.
+    'X-Client': Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
     ...(options.headers as Record<string, string>),
   };
   if (token) headers.Authorization = `Bearer ${token}`;

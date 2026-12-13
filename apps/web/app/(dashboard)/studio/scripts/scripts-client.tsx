@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { ThemedSelect, AccountPicker } from '@govirall/ui-web';
+import { notifyLimit } from '@/lib/limit-prompt';
 
 type PlatformAccount = {
   id: string;
@@ -121,6 +122,7 @@ export function ScriptsClient({ theme, platforms }: Props) {
       });
       const json = await res.json();
       if (json.error) {
+        notifyLimit(json.error);
         setError(json.error.message || 'Generation failed.');
       } else {
         const data = json.data?.data ?? json.data ?? {};

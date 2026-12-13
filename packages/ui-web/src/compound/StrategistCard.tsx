@@ -57,6 +57,10 @@ export function StrategistCard({ messages: initialMessages, quickActions, theme 
         body: JSON.stringify({ message: text.trim() }),
       });
       const json = await res.json();
+      // Free-plan limit: the dashboard's LimitPrompt listens for this event.
+      if (json.error?.code === 'LIMIT_REACHED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('govirall:limit', { detail: json.error }));
+      }
       const raw = json.data?.reply ?? json.error?.message ?? 'Sorry, I could not process that.';
       setMessages((prev) => [...prev, { role: 'ai', text: stripMarkdown(raw) }]);
     } catch {

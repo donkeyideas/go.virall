@@ -24,6 +24,7 @@ import {
   History,
   ScrollText,
   ArrowLeft,
+  Filter,
 } from 'lucide-react';
 
 const S = 15;
@@ -33,6 +34,7 @@ const NAV_GROUPS: { label: string; items: { href: string; icon: ReactNode; label
     label: 'Overview',
     items: [
       { href: '/admin', icon: <LayoutDashboard size={S} />, label: 'Dashboard' },
+      { href: '/admin/funnel', icon: <Filter size={S} />, label: 'Funnel' },
     ],
   },
   {

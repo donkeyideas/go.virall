@@ -1,5 +1,6 @@
 import { handleRoute, parseBody, parseQuery, ApiError } from '../_lib/handler';
 import { CreatePostInput, ListPostsQuery } from '@govirall/api-types';
+import { deviceFrom, track } from '@/lib/track';
 
 // GET /api/posts -- list posts
 export const GET = handleRoute(async ({ req, userId, supabase }) => {
@@ -47,5 +48,6 @@ export const POST = handleRoute(async ({ req, userId, supabase }) => {
 
   if (error) throw ApiError.badRequest(error.message);
 
+  void track(userId, 'draft_saved', { platform: body.platform, format: body.format }, deviceFrom(req.headers));
   return data;
 });

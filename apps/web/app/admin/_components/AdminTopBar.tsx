@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 
 const LABEL_MAP: Record<string, string> = {
   admin: 'Dashboard',
+  funnel: 'Funnel',
   users: 'User Management',
   billing: 'Billing & Revenue',
   subscriptions: 'Subscription Plans',

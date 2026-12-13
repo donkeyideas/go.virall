@@ -1,6 +1,7 @@
 'use server';
 
 import { createServerClient } from '@govirall/db/server';
+import { track } from '@/lib/track';
 
 export async function createPost(formData: FormData) {
   const supabase = await createServerClient();
@@ -38,6 +39,7 @@ export async function createPost(formData: FormData) {
     .single();
 
   if (error) return { error: error.message };
+  void track(user.id, 'draft_saved', { platform, format }, { device: 'web' });
   return { success: true, data };
 }
 
