@@ -7,8 +7,6 @@ import {
   StrategistCard,
   GrowthChart,
   PlatformsList,
-  ActionCard,
-  WinCard,
   QuickActions,
 } from '@govirall/ui-web';
 import type { ActionItem } from '@govirall/core';
@@ -83,6 +81,52 @@ function fmtNum(n: number) {
   return n.toLocaleString('en-US');
 }
 
+/** Honest first message: the old one claimed to have reviewed activity that didn't exist. */
+function firstStrategistLine(name: string, connected: number) {
+  return connected > 0
+    ? `Hi ${name}. Ask me what to post today, or what's holding your account back. I can see your connected accounts and drafts.`
+    : `Hi ${name}. Connect an account in Settings and I can tell you what to post next. Until then, ask me anything about growing an audience.`;
+}
+
+/**
+ * The next steps the server already works out (generateTodayActions) and the
+ * page used to throw away (finding B2). Top three, each one a link.
+ */
+function NextSteps({ theme, actions }: { theme: string; actions: ActionItem[] }) {
+  if (actions.length === 0) return null;
+  const isEditorial = theme === 'neon-editorial';
+  const isNeumorphic = theme === 'neumorphic';
+  const fg = isEditorial ? 'var(--ink)' : 'var(--fg, var(--ink))';
+  return (
+    <section aria-label="Next steps" style={{ marginBottom: 24 }}>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '.16em', marginBottom: 12, color: fg, opacity: 0.75 }}>
+        {actions.length === 1 ? 'YOUR NEXT STEP' : 'YOUR NEXT STEPS'}
+      </div>
+      <div className="grid-3col" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, actions.length)}, 1fr)`, gap: 14 }}>
+        {actions.slice(0, 3).map((a, i) => (
+          <a
+            key={a.id}
+            href={a.href}
+            style={{
+              display: 'block', textDecoration: 'none', color: i === 0 && isEditorial ? 'var(--paper)' : fg, padding: '18px 20px',
+              borderRadius: isNeumorphic ? 22 : isEditorial ? 16 : 18,
+              ...(isEditorial
+                ? { background: i === 0 ? 'var(--ink)' : 'var(--paper)', border: '1.5px solid var(--ink)', boxShadow: i === 0 ? '4px 4px 0 var(--lime)' : 'none' }
+                : isNeumorphic
+                ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--out-sm)' }
+                : { background: 'var(--glass, rgba(255,255,255,.06))', border: '1px solid var(--line, rgba(255,255,255,.1))' }),
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.25 }}>{a.title}</div>
+            <div style={{ fontSize: 13.5, lineHeight: 1.45, opacity: 0.8, marginTop: 6 }}>{a.description}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, marginTop: 12, textDecoration: 'underline' }}>{i === 0 ? 'Do this now' : 'Open'}</div>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const PLATFORM_COLORS: Record<string, string> = {
   instagram: '#E4405F',
   tiktok: '#00F2EA',
@@ -126,7 +170,7 @@ function SidebarToday({
   // Build initial chat messages: use persisted history, or fallback to greeting
   const initialChatMessages: ChatMessage[] = chatHistory.length > 0
     ? chatHistory
-    : [{ role: 'ai' as const, text: `Hi ${displayName} — I reviewed your recent activity. Let me know what you need help with.` }];
+    : [{ role: 'ai' as const, text: firstStrategistLine(displayName, connectedPlatformCount) }];
 
   return (
     <>
@@ -170,6 +214,8 @@ function SidebarToday({
           </h2>
         </div>
       </div>
+
+      <NextSteps theme={theme} actions={[...doNow, ...compounds]} />
 
       {/* KPI row */}
       <div className="grid-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
@@ -542,6 +588,8 @@ function NeumorphicToday({
   connectedPlatformCount,
   smoScore,
   smoFactors,
+  doNow,
+  compounds,
   platforms,
   topPosts,
   scheduledPosts,
@@ -551,7 +599,7 @@ function NeumorphicToday({
 }: Props) {
   const initialChatMessages: ChatMessage[] = chatHistory.length > 0
     ? chatHistory
-    : [{ role: 'ai' as const, text: `Hi ${displayName} — I reviewed your recent activity. Let me know what you need help with.` }];
+    : [{ role: 'ai' as const, text: firstStrategistLine(displayName, connectedPlatformCount) }];
 
   return (
     <>
@@ -574,6 +622,8 @@ function NeumorphicToday({
           .
         </h2>
       </div>
+
+      <NextSteps theme={theme} actions={[...doNow, ...compounds]} />
 
       {/* KPI row */}
       <div className="grid-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>

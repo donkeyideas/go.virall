@@ -4,6 +4,7 @@ import { JsonLd, softwareAppSchema } from '../lib/seo/json-ld';
 import { getPublicPlans } from '../lib/actions/admin/plans';
 import { MarketingFooter } from '../components/marketing/Footer';
 import { MarketingNav } from '../components/marketing/Nav';
+import { HandleScoreBox } from '../components/marketing/HandleScoreBox';
 import { CustomPlanCard } from '../components/marketing/CustomPlanCard';
 
 // ISR: cache the data/RSC layer for anonymous traffic (revalidate daily)
@@ -125,26 +126,7 @@ export default async function LandingPage() {
                 Growing.
               </span>
             </h1>
-            <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
-              <Link
-                href="/signup"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '16px 24px',
-                  border: '1.5px solid var(--ink)',
-                  borderRadius: 999,
-                  fontWeight: 600,
-                  fontSize: 14,
-                  background: 'var(--ink)',
-                  color: 'var(--paper)',
-                  textDecoration: 'none',
-                }}
-              >
-                Start free &mdash; no card &rarr;
-              </Link>
-            </div>
+            <HandleScoreBox />
             <div
               style={{
                 display: 'flex',

@@ -37,7 +37,7 @@ export function DashboardShell({ theme, children, displayName, avatarUrl, handle
       <Sidebar theme={theme} />
       <main style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <TopBar theme={theme} displayName={displayName} avatarUrl={avatarUrl} isAdmin={isAdmin} />
-        {theme === 'neon-editorial' && <TickerSliver />}
+        {/* The ticker showed four hardcoded dashes to everyone; off until it has real values. */}
         <div style={{ padding: '34px clamp(14px, 3vw, 32px) 70px', flex: 1 }}>
           {children}
         </div>
@@ -47,6 +47,7 @@ export function DashboardShell({ theme, children, displayName, avatarUrl, handle
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function TickerSliver() {
   const items = [
     { label: 'VIRAL SCORE TODAY', value: '—' },

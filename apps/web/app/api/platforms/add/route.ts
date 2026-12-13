@@ -1,9 +1,12 @@
 import { handleRoute, parseBody, ApiError } from '../../_lib/handler';
 import { createAdminClient } from '@govirall/db/admin';
-import { scrapeProfile, calcEngagement } from '@govirall/core';
+import { calcEngagement, previewScore } from '@govirall/core';
+import { scrapeWithRetry } from '@/lib/scrape-with-retry';
 import { recomputeSmo } from '@/lib/recompute-smo';
 import { z } from 'zod';
 import { deviceFrom, track } from '@/lib/track';
+
+export const maxDuration = 40;
 
 const AddPlatformInput = z.object({
   platform: z.enum(['instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'facebook', 'twitch']),
@@ -42,11 +45,8 @@ export const POST = handleRoute(async ({ req, userId }) => {
     );
   }
 
-  // Scrape public profile (20s hard cap)
-  const profile = await Promise.race([
-    scrapeProfile(platform, username),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
-  ]);
+  // Scrape public profile: one retry on a quick failure, 25s total.
+  const profile = await scrapeWithRetry(platform, username, 25_000);
   if (!profile) {
     void track(userId, 'account_connect_failed', { platform, reason: 'not_found_or_blocked' }, ctx, admin);
     // Show cleaned handle in error, not the raw URL
@@ -113,6 +113,22 @@ export const POST = handleRoute(async ({ req, userId }) => {
 
   void track(userId, 'account_connected', { platform, followers: profile.followersCount ?? null, isNew: !existing }, ctx, admin);
 
+  // First data point now, so the growth chart isn't empty until two daily syncs
+  // have run (finding B7). Needs the widened column from migration 024 for
+  // engagement of 10% or more; a failure here never blocks the connect.
+  const { error: snapErr } = await admin.from('audience_snapshots').insert({
+    user_id: userId,
+    platform_account_id: data!.id,
+    follower_count: profile.followersCount ?? 0,
+    following_count: profile.followingCount ?? 0,
+    post_count: profile.postsCount ?? 0,
+    engagement_rate: engagement.engagementRate ?? null,
+  });
+  if (snapErr) console.warn('[platforms/add] first snapshot failed:', snapErr.message);
+
+  // The onboarding reveal shows this right away.
+  const preview = previewScore(profile, platform);
+
   // Compute SMO score for this account in background (don't block the response)
   recomputeSmo(userId, data!.id, admin).catch(() => {});
 
@@ -127,6 +143,13 @@ export const POST = handleRoute(async ({ req, userId }) => {
       verified: profile.verified,
       engagementRate: engagement.engagementRate,
       recentPostsCount: profile.recentPosts.length,
+    },
+    preview: {
+      score: preview.score,
+      confidence: preview.confidence,
+      stats: preview.stats,
+      issues: preview.issues.slice(0, 3).map((i) => ({ title: i.title, detail: i.detail })),
+      strength: preview.strength,
     },
   };
 });

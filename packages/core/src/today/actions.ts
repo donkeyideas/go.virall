@@ -32,8 +32,8 @@ export function generateTodayActions(state: UserState): ActionItem[] {
   if (!state.hasPlatformConnected) {
     actions.push({
       id: 'connect-platform',
-      title: 'Connect your first platform',
-      description: 'Link a social account to start tracking your metrics.',
+      title: 'Connect your first account',
+      description: 'Type your handle, no password. Your score, ideas and strategist all start from it.',
       href: '/settings#platforms',
       priority: 'do_now',
     });

@@ -24,6 +24,16 @@ export async function signUp(formData: FormData) {
   const password = formData.get('password') as string;
   const displayName = formData.get('displayName') as string;
 
+  // Handle scored on the homepage, connected during onboarding. Kept in user
+  // metadata so it survives the email-confirmation round trip and a device change.
+  const pPlatform = String(formData.get('pendingPlatform') ?? '');
+  const pHandle = String(formData.get('pendingHandle') ?? '').trim().replace(/^@/, '');
+  const pendingConnect =
+    ['instagram', 'tiktok', 'youtube', 'x', 'linkedin', 'facebook', 'twitch'].includes(pPlatform) &&
+    /^[A-Za-z0-9._-]{1,80}$/.test(pHandle)
+      ? { platform: pPlatform, handle: pHandle }
+      : null;
+
   // Honeypot — bots fill this hidden field, real users don't
   const website = formData.get('website') as string;
   if (website) {
@@ -46,6 +56,7 @@ export async function signUp(formData: FormData) {
     options: {
       data: {
         display_name: displayName || email.split('@')[0],
+        ...(pendingConnect ? { pending_connect: pendingConnect } : {}),
       },
       emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3700'}/auth/callback`,
     },

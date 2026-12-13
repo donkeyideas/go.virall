@@ -402,3 +402,11 @@ div > iframe[title="Stripe"] {
   .mk-stack { grid-template-columns: 1fr !important; gap: 20px !important; }
   .mk-stack > * { grid-column: 1 / -1 !important; min-width: 0; }
 }
+
+/* Visually hidden, still read by screen readers */
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Homepage score box on phones: full-width controls */
+@media (max-width: 560px) {
+  .mk-score-form > input, .mk-score-form > select, .mk-score-form > button { flex: 1 1 100% !important; width: 100%; }
+}

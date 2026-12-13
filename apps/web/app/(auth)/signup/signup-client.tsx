@@ -1,10 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signUp, signInWithOAuth } from '@/lib/actions/auth';
 
+const PENDING_CONNECT_KEY = 'gv_pending_connect';
+
 export default function SignUpClient() {
+  // Handle scored on the homepage: connected automatically in onboarding.
+  const [pending, setPending] = useState<{ platform: string; handle: string } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const platform = q.get('platform');
+    const handle = q.get('handle');
+    if (platform && handle) {
+      const p = { platform, handle };
+      setPending(p);
+      try { localStorage.setItem(PENDING_CONNECT_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(PENDING_CONNECT_KEY);
+      if (raw) setPending(JSON.parse(raw));
+    } catch { /* ignore */ }
+  }, []);
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -70,7 +90,11 @@ export default function SignUpClient() {
             lineHeight: 1.5,
           }}
         >
-          Create your Go Virall account &mdash; free, no credit card
+          {pending ? (
+            <>We&rsquo;ll connect <b>@{pending.handle}</b> as soon as you&rsquo;re in. Free, no credit card.</>
+          ) : (
+            <>Create your Go Virall account &mdash; free, no credit card</>
+          )}
         </p>
       </div>
 
@@ -114,6 +138,12 @@ export default function SignUpClient() {
         <div style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, overflow: 'hidden' }} aria-hidden="true">
           <label htmlFor="website">Website</label>
           <input type="text" id="website" name="website" tabIndex={-1} autoComplete="off" />
+          {pending && (
+            <>
+              <input type="hidden" name="pendingPlatform" value={pending.platform} />
+              <input type="hidden" name="pendingHandle" value={pending.handle} />
+            </>
+          )}
         </div>
 
         <div style={{ marginBottom: 16 }}>

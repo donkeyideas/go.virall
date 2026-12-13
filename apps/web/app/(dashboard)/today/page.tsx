@@ -28,7 +28,8 @@ export default async function TodayPage() {
       admin.from('invoices').select('id, status').eq('user_id', userId),
       admin.from('media_kits').select('id').eq('user_id', userId).single(),
       admin.from('smo_scores').select('score, factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization').eq('user_id', userId).order('computed_at', { ascending: false }).limit(1).single(),
-      admin.from('audience_snapshots').select('follower_count, engagement_rate, captured_at').eq('user_id', userId).order('captured_at', { ascending: true }).limit(30),
+      // Latest 30 (it used to load the oldest 30), put back in time order below.
+      admin.from('audience_snapshots').select('follower_count, engagement_rate, captured_at').eq('user_id', userId).order('captured_at', { ascending: false }).limit(30),
       admin.from('chat_messages').select('role, content, created_at').eq('user_id', userId).order('created_at', { ascending: true }).limit(50),
     ]);
 
@@ -147,11 +148,12 @@ export default async function TodayPage() {
   }));
 
   // Growth chart data from audience snapshots
-  const snapshots = snapshotsRes.data ?? [];
+  const snapshots = [...(snapshotsRes.data ?? [])].reverse();
   const growthData = snapshots.map((s) => ({
     date: s.captured_at,
     followers: s.follower_count ?? 0,
-    engagement: Math.round((s.engagement_rate ?? 0) * 10000) / 100, // scale 0-1 → 0-100
+    // Stored as a percent (calcEngagement returns 4.25 for 4.25%), so no rescaling.
+    engagement: Math.round((Number(s.engagement_rate) || 0) * 100) / 100,
     revenue: 0, // revenue doesn't come from snapshots
   }));
 

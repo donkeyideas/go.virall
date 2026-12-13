@@ -40,14 +40,18 @@ function weekLabel(d: string) {
  */
 export default async function AdminFunnelPage() {
   const admin = createAdminClient();
-  const [{ data, error }, { data: events }] = await Promise.all([
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const [{ data, error }, { data: events }, previewsRes] = await Promise.all([
     admin.rpc('admin_funnel_cohorts', { weeks: 12 }),
     admin
       .from('user_events')
       .select('event_name')
       .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
       .limit(20000),
+    // Homepage score box (migration 024). Count is null if the table doesn't exist yet.
+    admin.from('handle_previews').select('id', { count: 'exact', head: true }).eq('ok', true).gte('created_at', weekAgo),
   ]);
+  const homepageScores = previewsRes.error ? null : previewsRes.count ?? 0;
 
   if (error) {
     return (
@@ -101,6 +105,11 @@ export default async function AdminFunnelPage() {
         <p style={{ color: muted, margin: '8px 0 0', fontSize: 14 }}>
           Last 12 weeks of signups, {total.signups.toLocaleString()} people. Day 1 return: {pct(total.r1, total.e1)}. Day 7 return: {pct(total.r7, total.e7)}.
         </p>
+        {homepageScores !== null && (
+          <p style={{ color: muted, margin: '4px 0 0', fontSize: 14 }}>
+            Homepage handle scores in the last 7 days: {homepageScores.toLocaleString()}.
+          </p>
+        )}
       </header>
 
       <section style={{ background: surface, border: `1px solid ${border}`, borderRadius: 4, padding: 22 }}>

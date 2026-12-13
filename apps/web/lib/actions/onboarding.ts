@@ -78,3 +78,28 @@ export async function completeOnboarding(data: {
   void track(user.id, 'onboarding_completed', { mission: mission || null }, { device: 'web' }, admin);
   return { success: true };
 }
+
+/**
+ * What onboarding needs up front: the handle scored on the homepage (kept in
+ * user metadata at signup) and whether an account is already connected
+ * (people who started in the app).
+ */
+export async function getOnboardingContext() {
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' as const };
+
+  const admin = createAdminClient();
+  const { data: accounts } = await admin
+    .from('platform_accounts')
+    .select('id, platform, platform_username, follower_count')
+    .eq('user_id', user.id)
+    .is('disconnected_at', null)
+    .limit(5);
+
+  const pc = user.user_metadata?.pending_connect as { platform?: string; handle?: string } | undefined;
+  return {
+    pending: pc?.platform && pc?.handle ? { platform: pc.platform, handle: pc.handle } : null,
+    accounts: accounts ?? [],
+  };
+}
