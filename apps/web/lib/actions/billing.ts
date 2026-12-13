@@ -3,6 +3,7 @@
 import Stripe from 'stripe';
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
+import { upsertStripeSubscription, tierOf } from '@/lib/stripe-sync';
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -48,8 +49,18 @@ export async function createSubscription(tier: 'creator' | 'pro' | 'agency') {
     return { error: 'You already have an active subscription' };
   }
 
-  // Get or create Stripe customer
+  // Get or create Stripe customer. Reuse one we made on an earlier click
+  // (found by the user_id we tag it with) instead of creating a new one each time.
   let customerId = existingSub?.stripe_customer_id;
+
+  if (!customerId) {
+    try {
+      const found = await stripe.customers.search({ query: `metadata['user_id']:'${user.id}'`, limit: 1 });
+      customerId = found.data[0]?.id;
+    } catch {
+      // Search can lag a few seconds behind writes; creating a new customer is safe.
+    }
+  }
 
   if (!customerId) {
     const customer = await stripe.customers.create({
@@ -105,10 +116,7 @@ export async function activateSubscription(subscriptionId: string) {
   const stripe = getStripe();
   const admin = createAdminClient();
 
-  // Retrieve subscription with latest invoice for period dates
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
-    expand: ['latest_invoice'],
-  });
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
 
   // Verify ownership
   const customer = await stripe.customers.retrieve(subscription.customer as string);
@@ -119,39 +127,15 @@ export async function activateSubscription(subscriptionId: string) {
     return { error: 'Subscription does not belong to this user' };
   }
 
-  // Determine tier from metadata or price
-  const tier = subscription.metadata?.tier ?? 'creator';
+  const tier = tierOf(subscription);
 
-  // Get price ID and interval from subscription items
-  const item = subscription.items.data[0];
-  const stripePriceId = typeof item?.price === 'string' ? item.price : item?.price?.id ?? '';
-  const interval = item?.price && typeof item.price !== 'string' ? item.price.recurring?.interval ?? 'month' : 'month';
-  const amountCents = item?.price && typeof item.price !== 'string' ? item.price.unit_amount ?? 0 : 0;
-
-  // Use the subscription's own period fields (seconds since epoch)
-  const subAny = subscription as unknown as Record<string, unknown>;
-  const periodStart = (subAny.current_period_start as number | undefined) ?? subscription.start_date;
-  // current_period_end gives the actual next billing date (e.g. +1 month)
-  const periodEnd = (subAny.current_period_end as number | undefined) ?? (periodStart + 30 * 86400);
-
-  // Upsert subscription in DB
-  const { error } = await admin.from('subscriptions').upsert(
-    {
-      user_id: user.id,
-      stripe_customer_id: subscription.customer as string,
-      stripe_subscription_id: subscription.id,
-      stripe_price_id: stripePriceId,
-      tier,
-      status: subscription.status === 'active' || subscription.status === 'trialing' ? 'active' : subscription.status,
-      interval,
-      amount_cents: amountCents,
-      current_period_start: new Date(periodStart * 1000).toISOString(),
-      current_period_end: new Date(periodEnd * 1000).toISOString(),
-    },
-    { onConflict: 'user_id' },
-  );
-
-  if (error) return { error: error.message };
+  // Writes the row AND syncs users.subscription_tier (the old code skipped the
+  // sync, so a paying user could stay flagged Free if the webhook lost the race).
+  try {
+    await upsertStripeSubscription(admin, user.id, subscription);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Could not activate subscription' };
+  }
 
   return {
     success: true,
@@ -191,11 +175,13 @@ export async function cancelSubscription() {
     cancel_at_period_end: true,
   });
 
-  // Update DB status
-  await admin
+  // 'canceling' isn't an allowed status, so the old update silently failed.
+  // The subscription stays active until the period ends; record the flag instead.
+  const { error } = await admin
     .from('subscriptions')
-    .update({ status: 'canceling' })
+    .update({ cancel_at_period_end: true, updated_at: new Date().toISOString() })
     .eq('user_id', user.id);
+  if (error) return { error: error.message };
 
   return { success: true };
 }
@@ -211,7 +197,7 @@ export async function getSubscriptionDetails() {
   const admin = createAdminClient();
   const { data: sub } = await admin
     .from('subscriptions')
-    .select('stripe_subscription_id, stripe_customer_id, tier, status, current_period_end, amount_cents, interval')
+    .select('stripe_subscription_id, stripe_customer_id, tier, status, current_period_end, amount_cents, interval, cancel_at_period_end')
     .eq('user_id', user.id)
     .single();
 
@@ -273,7 +259,8 @@ export async function getSubscriptionDetails() {
     success: true,
     details: {
       tier: sub.tier,
-      status: sub.status,
+      // The UI shows "ends on" for 'canceling'. Derive it from the real flag.
+      status: sub.cancel_at_period_end && sub.status === 'active' ? 'canceling' : sub.status,
       amountCents: sub.amount_cents,
       interval: sub.interval,
       currentPeriodEnd: sub.current_period_end,

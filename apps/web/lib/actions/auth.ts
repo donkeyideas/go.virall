@@ -40,22 +40,32 @@ export async function signUp(formData: FormData) {
     return { error: 'Please enter a valid display name' };
   }
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: {
         display_name: displayName || email.split('@')[0],
       },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3600'}/auth/callback`,
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3700'}/auth/callback`,
     },
   });
 
   if (error) {
+    // The signup trigger's failures surface as "Database error saving new user".
+    if (/database error/i.test(error.message)) {
+      return { error: 'We couldn\u2019t create your account. Please try again in a moment.' };
+    }
     return { error: error.message };
   }
 
-  return { success: true, message: 'Check your email to verify your account.' };
+  // With email confirmation off, Supabase returns a live session: go straight in.
+  // The old code always said "check your email", even when no email was coming.
+  if (data.session) {
+    return { success: true, redirectTo: '/onboarding' };
+  }
+
+  return { success: true, message: `We sent a confirmation link to ${email}. Open it to finish signing up.` };
 }
 
 export async function signIn(formData: FormData) {

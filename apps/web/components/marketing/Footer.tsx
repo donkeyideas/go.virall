@@ -120,7 +120,7 @@ export function MarketingFooter({ showCTA = true }: { showCTA?: boolean }) {
         }}
       >
         <span>&copy; 2026 GO VIRALL</span>
-        <span>NEW YORK &middot; LOS ANGELES &middot; LISBON</span>
+        <span>A DONKEY IDEAS PRODUCT</span>
         <span>
           <Link
             href="/privacy"

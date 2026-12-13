@@ -29,7 +29,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
-  signUp: (email: string, password: string, name: string) => Promise<{ error?: string }>;
+  signUp: (email: string, password: string, name: string) => Promise<{ error?: string; needsConfirmation?: boolean }>;
   signOut: () => Promise<void>;
 }
 
@@ -86,12 +86,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUp = async (email: string, password: string, name: string) => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { display_name: name } },
     });
-    return error ? { error: error.message } : {};
+    if (error) {
+      return {
+        error: /database error/i.test(error.message)
+          ? 'We couldn\u2019t create your account. Please try again in a moment.'
+          : error.message,
+      };
+    }
+    // If email confirmation is on there is no session yet; onboarding would fail.
+    return data.session ? {} : { needsConfirmation: true };
   };
 
   const signOut = useCallback(async () => {

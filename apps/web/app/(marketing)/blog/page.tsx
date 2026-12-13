@@ -5,15 +5,15 @@ import { createAdminClient } from '@govirall/db/admin';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: 'Blog | Fintech Creator Insights & Social Media Strategy',
+  title: 'Blog | Creator Insights & Social Media Strategy',
   description:
-    'Expert guides on fintech content strategy, social media analytics, viral predictions, and financial influencer growth insights. Tips to grow your audience across 7 platforms.',
+    'Expert guides on content strategy, social media analytics, hooks, and creator growth. Tips to grow your audience across 7 platforms.',
   keywords: [
-    'fintech creator blog',
+    'creator growth blog',
     'social media strategy',
     'content creator tips',
-    'fintech content strategy AI',
-    'financial influencer growth insights',
+    'AI content strategy',
+    'creator growth insights',
     'viral content tips',
     'creator economy blog',
   ],
@@ -83,8 +83,8 @@ export default async function BlogPage() {
             color: '#555',
           }}
         >
-          Expert guides on fintech content strategy, social media analytics, and
-          financial influencer growth insights. Everything you need to grow
+          Expert guides on content strategy, social media analytics, and
+          creator growth insights. Everything you need to grow
           smarter across 7 platforms.
         </p>
       </section>
@@ -124,7 +124,7 @@ export default async function BlogPage() {
             </p>
           </div>
         ) : (
-          <div
+          <div className="mk-stack"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(2, 1fr)',

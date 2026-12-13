@@ -24,7 +24,7 @@ export default async function SettingsPage() {
       .eq('user_id', userId),
     admin
       .from('subscriptions')
-      .select('tier, status, current_period_end')
+      .select('tier, status, current_period_end, cancel_at_period_end')
       .eq('user_id', userId)
       .eq('status', 'active')
       .single(),
@@ -32,7 +32,14 @@ export default async function SettingsPage() {
 
   const profile = profileRes.data;
   const platforms = platformsRes.data ?? [];
-  const subscription = subscriptionRes.data;
+  // The billing UI shows "ends on" when status is 'canceling'; derive it from the real flag.
+  const subscription = subscriptionRes.data
+    ? {
+        tier: subscriptionRes.data.tier,
+        status: subscriptionRes.data.cancel_at_period_end ? 'canceling' : subscriptionRes.data.status,
+        current_period_end: subscriptionRes.data.current_period_end,
+      }
+    : null;
 
   // Read theme from the layout-level query as fallback
   const { data: themeRow } = await admin

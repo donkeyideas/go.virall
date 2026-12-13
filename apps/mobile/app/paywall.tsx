@@ -26,21 +26,22 @@ const PLAN_FEATURES: Record<string, string[]> = {
     'Audience intelligence',
     'Revenue tracking',
   ],
+  // Only list what the product does today.
   pro: [
     'Up to 20 accounts',
-    'Advanced analytics',
-    'AI Content Studio',
-    'Viral Score',
-    'Audience Intelligence',
-    'Competitor analysis',
+    'Unlimited analyses',
+    'Unlimited content generations',
+    'Full AI strategist access',
+    'Audience intelligence',
+    'Revenue tracking',
   ],
   agency: [
     'Unlimited accounts',
-    'Full Analytics Suite',
-    'Priority AI',
-    'Team Collaboration',
-    'White-label Reports',
-    'API Access',
+    'Unlimited analyses',
+    'Unlimited content generations',
+    'Full AI strategist access',
+    'Audience intelligence',
+    'Revenue tracking',
   ],
 };
 
@@ -65,6 +66,12 @@ export default function PaywallScreen() {
     }
   }, [iap.connected]);
 
+  // There is no agency yearly product in the store; selecting it used to spin forever.
+  useEffect(() => {
+    if (selectedPlan === 'agency' && interval === 'yearly') setInterval('monthly');
+  }, [selectedPlan, interval]);
+
+  const isAndroid = Platform.OS === 'android';
   const productId = `com.govirall.${selectedPlan}.${interval}`;
   const product = iap.getSubscription(productId);
   const priceString = product?.localizedPrice
@@ -236,13 +243,13 @@ export default function PaywallScreen() {
         {/* Subscribe button */}
         <Pressable
           onPress={handlePurchase}
-          disabled={iap.purchasing}
+          disabled={iap.purchasing || isAndroid}
           style={{
             height: 54,
             borderRadius: isNeumorphic(t) ? 18 : isEditorial(t) ? 2 : 16,
             justifyContent: 'center', alignItems: 'center',
             marginBottom: 12,
-            opacity: iap.purchasing ? 0.5 : 1,
+            opacity: iap.purchasing || isAndroid ? 0.5 : 1,
             backgroundColor: isEditorial(t) ? t.ink : '#7c3aed',
           }}
         >
@@ -250,7 +257,9 @@ export default function PaywallScreen() {
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: t.fontBody, color: '#fff' }}>
-              Subscribe to {selectedPlan.charAt(0).toUpperCase() + selectedPlan.slice(1)}
+              {isAndroid
+                ? 'Not available on Android yet'
+                : `Subscribe to ${selectedPlan.charAt(0).toUpperCase() + selectedPlan.slice(1)}`}
             </Text>
           )}
         </Pressable>

@@ -4,14 +4,14 @@ import Link from 'next/link';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'Fintech Creator Platform | Financial Influencer Growth Insights',
+  title: 'Creator Platform | Creator Growth Insights',
   description:
-    'The fintech creator platform built for influencers who refuse to be average. Get financial influencer growth insights, cross-platform creator metrics, and AI content strategy across 7 platforms. Free to start.',
+    'The creator platform built for influencers who refuse to be average. Get creator growth insights, cross-platform creator metrics, and AI content strategy across 7 platforms. Free to start.',
   keywords: [
-    'fintech creator platform',
-    'financial influencer growth insights',
-    'fintech cross-platform creator metrics',
-    'fintech creator analytics free trial',
+    'creator platform',
+    'creator growth insights',
+    'cross-platform creator metrics',
+    'creator analytics free plan',
     'content creator platform',
     'influencer analytics',
   ],
@@ -28,7 +28,7 @@ const CREATOR_TYPES = [
   {
     title: 'Influencers',
     description:
-      'Get financial influencer growth insights and pitch brands with real audience intelligence \u2014 demographics, interest graphs, engagement quality. Close deals faster with a media kit powered by fintech social media analytics.',
+      'Get creator growth insights and pitch brands with real audience intelligence \u2014 follower counts, engagement and posting rhythm. Close deals faster with a media kit powered by social media analytics.',
     stat: '7',
     statLabel: 'Platforms',
   },
@@ -98,14 +98,14 @@ export default function CreatorsPage() {
             color: '#555',
           }}
         >
-          Whether you have 500 followers or 5 million \u2014 this fintech creator platform gives you the
-          same financial influencer growth insights the top 1% use. Seven platforms, cross-platform creator metrics, zero guesswork.
+          Whether you have 500 followers or 5 million \u2014 Go Virall gives you the
+          same creator growth insights the top 1% use. Seven platforms, cross-platform creator metrics, zero guesswork.
         </p>
       </section>
 
       {/* Creator types grid */}
       <section style={{ padding: '0 28px 80px' }}>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 1fr)',
@@ -234,16 +234,13 @@ export default function CreatorsPage() {
           }}
         >
           <Link href="/product" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Fintech Analytics Tools
+            Analytics Tools
           </Link>
           <Link href="/intelligence" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
             Social Intelligence
           </Link>
           <Link href="/pricing" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Free Trial
-          </Link>
-          <Link href="/stories" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Creator Growth Stories
+            Pricing
           </Link>
         </nav>
       </section>

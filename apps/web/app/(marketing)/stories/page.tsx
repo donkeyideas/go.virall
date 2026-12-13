@@ -3,13 +3,16 @@ import Link from 'next/link';
 
 export const revalidate = 86400;
 
+// Out of the nav and sitemap, and noindexed, until these stories are confirmed
+// to be real customers who said these things (FTC 16 CFR Part 465).
 export const metadata: Metadata = {
-  title: 'Creator Stories | Financial Influencer Growth Insights & Results',
+  robots: { index: false, follow: false },
+  title: 'Creator Stories | Creator Growth Insights & Results',
   description:
-    'See how creators use Go Virall\u2019s fintech social intelligence platform to grow their audience, land brand deals, and get financial influencer growth insights that drive real results.',
+    'See how creators use Go Virall\u2019s social intelligence platform to grow their audience, land brand deals, and get creator growth insights that drive real results.',
   keywords: [
-    'financial influencer growth insights',
-    'fintech creator platform results',
+    'creator growth insights',
+    'creator platform results',
     'creator success stories',
     'social media growth case studies',
     'influencer analytics results',
@@ -107,13 +110,13 @@ export default function StoriesPage() {
             color: '#555',
           }}
         >
-          Real creators. Real financial influencer growth insights. See how they use Go Virall\u2019s fintech creator platform to grow smarter.
+          Real creators. Real creator growth insights. See how they use Go Virall&rsquo;s creator platform to grow smarter.
         </p>
       </section>
 
       {/* Stories Grid */}
       <section style={{ padding: '0 28px 80px' }}>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 1fr)',
@@ -241,7 +244,7 @@ export default function StoriesPage() {
           Your story starts here.
         </h3>
         <p style={{ fontSize: 15, opacity: 0.7, maxWidth: 420, margin: '0 auto 28px' }}>
-          Join thousands of creators using fintech social intelligence to grow.
+          Join thousands of creators using social intelligence to grow.
         </p>
         <Link
           href="/signup"
@@ -276,10 +279,10 @@ export default function StoriesPage() {
             Product Features
           </Link>
           <Link href="/intelligence" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Fintech Social Intelligence
+            Social Intelligence
           </Link>
           <Link href="/pricing" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Pricing &amp; Free Trial
+            Pricing
           </Link>
         </nav>
       </section>

@@ -7,14 +7,14 @@ import { JsonLd, productSchema } from '../../../lib/seo/json-ld';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'Fintech Creator Analytics Free Trial | Go Virall Pricing',
+  title: 'Pricing | Go Virall, free to start',
   description:
-    'Start your fintech creator analytics free trial today. Buy the social intelligence platform trusted by creators. Viral scoring, AI Studio, cross-platform metrics, and audience intel. No credit card required.',
+    'Start free today. Viral scoring, AI Studio, cross-platform metrics, and audience intel. No credit card required.',
   keywords: [
-    'fintech creator analytics free trial',
+    'creator analytics free plan',
     'buy social intelligence platform',
-    'best fintech social media platform',
-    'fintech creator platform pricing',
+    'social media tool for creators',
+    'creator platform pricing',
     'social media analytics pricing',
     'creator tools pricing',
   ],
@@ -65,7 +65,7 @@ export default async function PricingPage() {
             color: '#555',
           }}
         >
-          Start your fintech creator analytics free trial. No contracts, no credit card. Scale when you&apos;re ready.
+          Start free. No contracts, no credit card. Scale when you&apos;re ready.
         </p>
       </section>
 
@@ -206,7 +206,7 @@ export default async function PricingPage() {
                     textDecoration: 'none',
                   }}
                 >
-                  {plan.priceMonthly === 0 ? 'Start free \u2192' : 'Start trial \u2192'}
+                  {plan.priceMonthly === 0 ? 'Start free \u2192' : 'Get started \u2192'}
                 </Link>
               </div>
             </div>
@@ -238,7 +238,7 @@ export default async function PricingPage() {
         {[
           {
             q: 'Can I start for free?',
-            a: 'Yes. The fintech creator analytics free trial includes viral scoring, AI Studio, cross-platform creator metrics, and basic audience insights. No credit card required.',
+            a: 'Yes. The free plan includes viral scoring, AI Studio, cross-platform creator metrics, and basic audience insights. No credit card required.',
           },
           {
             q: 'Can I cancel anytime?',

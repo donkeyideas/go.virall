@@ -28,11 +28,7 @@ export function websiteSchema() {
     name: 'Go Virall',
     url: BASE,
     description: 'The social intelligence platform for creators.',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${BASE}/search?q={search_term_string}`,
-      'query-input': 'required name=search_term_string',
-    },
+    // No SearchAction: the site has no /search page.
   };
 }
 
@@ -45,7 +41,7 @@ export function softwareAppSchema() {
     operatingSystem: 'Web, iOS, Android',
     url: BASE,
     description:
-      'Social intelligence platform for content creators. Viral score predictions, AI content studio, audience analytics, and SMO scoring across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch.',
+      'Social intelligence platform for content creators. Hook scoring, AI content studio, audience analytics, and SMO scoring across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch.',
     offers: [
       {
         '@type': 'Offer',
@@ -89,7 +85,7 @@ export function productSchema(plans: { name: string; priceMonthly: number }[]) {
     '@type': 'Product',
     name: 'Go Virall',
     description:
-      'Social intelligence platform for content creators. Viral score predictions, AI content studio, audience analytics, and SMO scoring across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch.',
+      'Social intelligence platform for content creators. Hook scoring, AI content studio, audience analytics, and SMO scoring across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch.',
     brand: { '@type': 'Brand', name: 'Go Virall' },
     url: `${BASE}/pricing`,
     offers: {

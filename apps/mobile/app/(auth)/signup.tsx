@@ -25,6 +25,9 @@ export default function SignupScreen() {
     if (result.error) {
       setError(result.error);
       setLoading(false);
+    } else if (result.needsConfirmation) {
+      setLoading(false);
+      setError('Check your inbox. We sent a link to ' + email.trim() + '. Open it on this phone, then sign in.');
     } else {
       router.replace('/(onboarding)/welcome' as any);
     }

@@ -4,17 +4,17 @@ import Link from 'next/link';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'Fintech Social Intelligence | AI Content Strategy for Creators',
+  title: 'Social Intelligence | AI Content Strategy for Creators',
   description:
-    'Fintech social intelligence and AI-powered content strategy for creators. Predict fintech viral posts, optimize content with fintech content strategy AI, and get financial influencer growth insights across 7 platforms.',
+    'Social intelligence and AI-powered content strategy for creators. Score your drafts, optimize content with AI content strategy, and get creator growth insights across 7 platforms.',
   keywords: [
-    'fintech social intelligence',
-    'fintech content strategy AI',
-    'predict fintech viral posts',
-    'financial influencer growth insights',
+    'social intelligence',
+    'AI content strategy',
+    'hook checker',
+    'creator growth insights',
     'social intelligence platform',
     'AI content strategy',
-    'viral predictions',
+    'hook checker',
     'audience insights',
   ],
 };
@@ -22,21 +22,21 @@ export const metadata: Metadata = {
 const PILLARS = [
   {
     number: '01',
-    title: 'Viral Prediction Engine',
+    title: 'Hook Check',
     description:
-      'Predict fintech viral posts before you hit publish. Our scoring model analyzes your content against platform-specific signals \u2014 format, length, hook quality, hashtag relevance, posting time, and historical engagement \u2014 to assign a 0\u2013100 viral score across all connected platforms.',
+      'Check your hook before you hit publish. Our scoring model analyzes your content against platform-specific signals \u2014 hook, caption length, format and posting time \u2014 and gives it a 0\u2013100 score with the one change that moves it most.',
   },
   {
     number: '02',
     title: 'AI Content Strategist',
     description:
-      'Fintech content strategy AI trained on your content history. Generates captions in your voice, flags high-potential ideas, and suggests optimal posting windows. It learns what works for your specific audience and delivers actionable growth insights.',
+      'An AI strategist that knows your account, your bio and your goal. It writes captions, scripts and bios in your voice and turns your numbers into a next step.',
   },
   {
     number: '03',
     title: 'Audience Intelligence',
     description:
-      'Go beyond vanity metrics. Understand demographics, interest graphs, and behavioral clusters. Know exactly what your audience wants \u2014 and pitch brands with data-backed proof.',
+      'Your public numbers in one place: followers, engagement and posting rhythm across platforms, for you and the accounts you watch. Pitch brands with real numbers.',
   },
   {
     number: '04',
@@ -92,8 +92,8 @@ export default function IntelligencePage() {
             color: '#555',
           }}
         >
-          Go Virall\u2019s fintech social intelligence layer turns raw social data into actionable
-          insights. Five pillars of fintech content strategy AI work together to predict viral posts, deliver financial influencer growth insights, and help you earn more.
+          Go Virall\u2019s social intelligence layer turns raw social data into actionable
+          insights. Five pillars work together to sharpen every post, show what is working, and help you earn more.
         </p>
       </section>
 
@@ -165,7 +165,7 @@ export default function IntelligencePage() {
           Intelligence, on tap.
         </h3>
         <p style={{ fontSize: 15, opacity: 0.7, marginBottom: 28, maxWidth: 420, margin: '0 auto 28px' }}>
-          Free plan includes fintech social media analytics, viral scoring, and AI Studio. No credit card required.
+          Free plan includes social media analytics, viral scoring, and AI Studio. No credit card required.
         </p>
         <Link
           href="/signup"
@@ -203,10 +203,7 @@ export default function IntelligencePage() {
             For Creators
           </Link>
           <Link href="/pricing" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Pricing &amp; Free Trial
-          </Link>
-          <Link href="/stories" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Creator Stories
+            Pricing
           </Link>
         </nav>
       </section>

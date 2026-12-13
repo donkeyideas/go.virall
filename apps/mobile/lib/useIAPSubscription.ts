@@ -1,5 +1,5 @@
 import { useCallback, useRef, useEffect } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import {
   useIAP,
   type Purchase,
@@ -7,6 +7,7 @@ import {
   type Subscription,
 } from 'react-native-iap';
 import { api } from './api';
+import { supabase } from './auth';
 import { IAP_PRODUCT_IDS } from './iap';
 
 export function useIAPSubscription() {
@@ -19,10 +20,14 @@ export function useIAPSubscription() {
       processingRef.current = true;
 
       try {
+        // On iOS, purchaseToken is StoreKit 2's signed transaction (JWS). The
+        // server verifies Apple's signature before activating anything.
         await api.post('/iap/validate', {
-          transactionId: purchase.purchaseToken ?? purchase.id,
+          signedTransaction: purchase.purchaseToken,
         });
 
+        // Only finish after the server says yes. An unfinished transaction is
+        // redelivered by StoreKit on next launch, so a failed check retries.
         if (iapRef.current) {
           await iapRef.current.finishTransaction({ purchase, isConsumable: false });
         }
@@ -71,10 +76,19 @@ export function useIAPSubscription() {
 
   const purchase = useCallback(
     async (productId: string) => {
+      if (Platform.OS !== 'ios') {
+        // Google Play Billing isn't wired to the server yet.
+        Alert.alert('Not available yet', 'Subscriptions aren\u2019t available in the Android app yet.');
+        return;
+      }
       try {
+        // appAccountToken ties the purchase to this Go Virall account, so App Store
+        // Server Notifications (renewals, refunds) can find the right user.
+        const { data } = await supabase.auth.getSession();
+        const appAccountToken = data.session?.user?.id;
         await iap.requestPurchase({
           type: 'subs',
-          request: { apple: { sku: productId } },
+          request: { apple: { sku: productId, ...(appAccountToken ? { appAccountToken } : {}) } },
         });
       } catch (err: unknown) {
         const e = err as { code?: string; message?: string };

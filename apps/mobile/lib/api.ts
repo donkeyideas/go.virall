@@ -21,10 +21,25 @@ if (__DEV__) {
   console.log('[api] API_BASE =', API_BASE);
 }
 
-class ApiError extends Error {
+// The server returns { error: { code, message } }. Put that message on the
+// error so every screen that shows err.message shows something a person can act on.
+function messageFrom(status: number, body: unknown): string {
+  const b = body as { error?: { message?: string } | string; message?: string } | null;
+  const msg = typeof b?.error === 'string' ? b.error : b?.error?.message ?? b?.message;
+  if (msg) return msg;
+  if (status === 401) return 'Your session expired. Please sign in again.';
+  if (status === 429) return 'Too many requests. Wait a minute and try again.';
+  if (status >= 500) return 'Something went wrong on our side. Please try again.';
+  return 'That request did not go through. Please try again.';
+}
+
+export class ApiError extends Error {
+  public code?: string;
   constructor(public status: number, public body: unknown) {
-    super(`API ${status}`);
+    super(messageFrom(status, body));
     this.name = 'ApiError';
+    const b = body as { error?: { code?: string } } | null;
+    this.code = typeof b?.error === 'object' ? b?.error?.code : undefined;
   }
 }
 

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { JsonLd, softwareAppSchema } from '../lib/seo/json-ld';
 import { getPublicPlans } from '../lib/actions/admin/plans';
 import { MarketingFooter } from '../components/marketing/Footer';
+import { MarketingNav } from '../components/marketing/Nav';
 import { CustomPlanCard } from '../components/marketing/CustomPlanCard';
 
 // ISR: cache the data/RSC layer for anonymous traffic (revalidate daily)
@@ -11,18 +12,14 @@ export const revalidate = 86400;
 export const metadata: Metadata = {
   title: 'Go Virall — AI Social Intelligence for Creators',
   description:
-    'Predict viral posts, track cross-platform metrics, and grow your audience with AI-powered content tools. 7 platforms supported. Free to start.',
+    'Check your hooks before you post, track your public numbers across 7 platforms, and get AI-written captions and scripts in your voice. No password needed. Free to start.',
   keywords: [
-    'fintech creator platform',
-    'fintech social intelligence',
     'social intelligence platform',
-    'fintech social media analytics tool',
-    'predict fintech viral posts',
-    'fintech viral content analyzer',
-    'fintech cross-platform creator metrics',
-    'fintech content strategy AI',
-    'financial influencer growth insights',
-    'best fintech social media platform',
+    'creator analytics',
+    'instagram analytics',
+    'tiktok analytics',
+    'AI caption generator',
+    'hook checker',
     'creator tools',
     'social media analytics',
     'viral score',
@@ -37,7 +34,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Go Virall — AI Social Intelligence for Creators',
     description:
-      'Predict viral posts, track cross-platform metrics, and grow your audience with AI-powered content tools. Free to start.',
+      'Check your hooks before you post, track your numbers across 7 platforms, and get AI captions and scripts in your voice. Free to start.',
     type: 'website',
   },
 };
@@ -46,110 +43,9 @@ export default async function LandingPage() {
   const allPlans = await getPublicPlans();
   const plans = allPlans.filter((p) => p.tier === 'free' || p.tier === 'creator');
   return (
-    <main data-theme="neon-editorial" style={{ background: 'var(--paper)', color: 'var(--ink)', fontFamily: '"Inter Tight", sans-serif', overflowX: 'hidden' }}>
+    <main data-theme="neon-editorial" style={{ background: 'var(--paper)', color: 'var(--ink)', fontFamily: 'var(--font-inter), Inter, sans-serif', overflowX: 'hidden' }}>
       <JsonLd data={softwareAppSchema()} />
-      {/* Sticky Nav */}
-      <nav
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '18px 28px',
-          borderBottom: '1px solid var(--rule)',
-          background: 'rgba(243,239,230,.92)',
-          backdropFilter: 'blur(10px)',
-        }}
-      >
-        <div
-          style={{
-            fontFamily: "'Fraunces', serif",
-            fontWeight: 900,
-            fontStyle: 'italic',
-            fontSize: 26,
-            letterSpacing: '-.02em',
-            display: 'flex',
-            gap: 6,
-            alignItems: 'center',
-          }}
-        >
-          Go Virall
-          <span
-            style={{
-              width: 10,
-              height: 10,
-              background: 'var(--hot)',
-              borderRadius: '50%',
-              display: 'inline-block',
-              animation: 'pulse-dot 1.4s ease-in-out infinite',
-            }}
-          />
-        </div>
-        <ul
-          style={{
-            display: 'flex',
-            gap: 28,
-            listStyle: 'none',
-            fontSize: 13,
-            fontWeight: 500,
-          }}
-        >
-          {[
-            { label: 'Product', href: '/product' },
-            { label: 'Intelligence', href: '/intelligence' },
-            { label: 'Creators', href: '/creators' },
-            { label: 'Pricing', href: '/pricing' },
-            { label: 'Stories', href: '/stories' },
-            { label: 'Blog', href: '/blog' },
-          ].map((item) => (
-            <li key={item.label}>
-              <Link href={item.href} style={{ color: 'inherit', textDecoration: 'none' }}>
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <Link
-            href="/signin"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 16px',
-              border: '1.5px solid var(--ink)',
-              borderRadius: 999,
-              fontWeight: 600,
-              fontSize: 13,
-              background: 'transparent',
-              color: 'var(--ink)',
-              textDecoration: 'none',
-            }}
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/signup"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 16px',
-              border: '1.5px solid var(--ink)',
-              borderRadius: 999,
-              fontWeight: 600,
-              fontSize: 13,
-              background: 'var(--ink)',
-              color: 'var(--paper)',
-              textDecoration: 'none',
-            }}
-          >
-            Start free &rarr;
-          </Link>
-        </div>
-      </nav>
+      <MarketingNav />
 
       {/* Ticker */}
       <div
@@ -187,7 +83,7 @@ export default async function LandingPage() {
 
       {/* Hero */}
       <section style={{ padding: '60px 28px 40px', position: 'relative' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 48, alignItems: 'end' }}>
+        <div className="mk-stack" style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 48, alignItems: 'end' }}>
           <div>
             <div
               style={{
@@ -342,10 +238,10 @@ export default async function LandingPage() {
                   transform: 'rotate(3deg)',
                 }}
               >
-                <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: '.18em', opacity: 0.7, marginBottom: 14 }}>VIRAL SCORE &middot; PREDICTED</div>
-                <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontStyle: 'italic', fontSize: 52, lineHeight: 0.9, letterSpacing: '-.03em' }}>94</div>
+                <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: '.18em', opacity: 0.7, marginBottom: 14 }}>HOOK CHECK &middot; SAMPLE DRAFT</div>
+                <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontStyle: 'italic', fontSize: 52, lineHeight: 0.9, letterSpacing: '-.03em' }}>72</div>
                 <SparkBars heights={[20, 45, 30, 70, 55, 85, 65, 100]} color="#fff" />
-                <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontSize: 20, lineHeight: 1, marginTop: 10, letterSpacing: '-.02em' }}>Post at 6:42 PM EST</h3>
+                <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontSize: 20, lineHeight: 1, marginTop: 10, letterSpacing: '-.02em' }}>Lead with a number: +8</h3>
               </div>
 
               {/* Card 2 - Followers */}
@@ -435,7 +331,7 @@ export default async function LandingPage() {
       >
         <span>01</span>
         <span>PLATFORMS SUPPORTED</span>
-        <span>SECURE &middot; OAUTH</span>
+        <span>NO PASSWORD NEEDED</span>
       </div>
 
       {/* Platform Marquee */}
@@ -518,7 +414,7 @@ export default async function LandingPage() {
 
       {/* Features Section */}
       <section style={{ padding: '90px 28px' }}>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: '120px 1fr 1fr',
@@ -541,11 +437,11 @@ export default async function LandingPage() {
             Your <span style={{ fontStyle: 'normal', fontWeight: 900 }}>unfair</span><br />advantage.
           </h2>
           <p style={{ fontSize: 15, lineHeight: 1.55, color: '#333', maxWidth: 340, justifySelf: 'end' }}>
-            Every lever you need to compound an audience &mdash; fintech social media analytics, an always-on AI content strategist, financial influencer growth insights, and a viral content analyzer that calls the shot before you post.
+            Every lever you need to grow an audience &mdash; your public numbers across platforms, an AI strategist that knows your account, captions and scripts in your voice, and a hook check before you post.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 20 }}>
+        <div className="mk-stack" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 20 }}>
           {/* Feature 1 - Viral Score (wide, tall, dark) */}
           <article
             style={{
@@ -565,16 +461,16 @@ export default async function LandingPage() {
             <div>
               <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, letterSpacing: '.2em', opacity: 0.6 }}>01 &mdash; VIRAL SCORE</div>
               <h4 style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontSize: 34, lineHeight: 1, letterSpacing: '-.02em', margin: '14px 0 10px' }}>
-                Predict the hit<br />before you post.
+                Check the hook<br />before you post.
               </h4>
               <p style={{ fontSize: 14, lineHeight: 1.5, opacity: 0.85, maxWidth: 320 }}>
-                Score every draft 0&ndash;100 against platform-specific signals &mdash; format, length, hook, posting window, and audience patterns. Post with conviction.
+                Score every draft 0&ndash;100 on hook, caption, format and timing for each platform, and see the one change that moves it most.
               </p>
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginBottom: 8 }}>
-                <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontStyle: 'italic', fontSize: 120, letterSpacing: '-.04em', lineHeight: 0.8, color: 'var(--lime)' }}>94</span>
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, letterSpacing: '.15em', opacity: 0.7 }}>/ 100 &middot; PREDICTED &middot; &ldquo;Morning Routine Reel&rdquo;</span>
+                <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontStyle: 'italic', fontSize: 120, letterSpacing: '-.04em', lineHeight: 0.8, color: 'var(--lime)' }}>75</span>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, letterSpacing: '.15em', opacity: 0.7 }}>/ 100 &middot; SAMPLE DRAFT &middot; &ldquo;Morning Routine Reel&rdquo;</span>
               </div>
               <BarViz heights={[30, 52, 44, 70, 62, 85, 74, 90, 100, 88, 95]} color="var(--lime)" />
             </div>
@@ -642,15 +538,15 @@ export default async function LandingPage() {
                 Know your<br />people.
               </h4>
               <p style={{ fontSize: 14, lineHeight: 1.5, opacity: 0.85, maxWidth: 320 }}>
-                Demographics, interest graphs, behavior clusters. Pitch brands with receipts.
+                Followers, engagement and posting rhythm for you and the accounts you watch. Pitch brands with real numbers.
               </p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 18 }}>
+            <div className="mk-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 18 }}>
               {[
-                { label: 'TOP AGE', value: '18\u201324' },
-                { label: 'REACH', value: '2.4M' },
+                { label: 'FOLLOWERS', value: '48.2K' },
+                { label: 'AVG LIKES', value: '3.1K' },
                 { label: 'ENG. RATE', value: '6.8%' },
-                { label: 'TOP GEO', value: 'US' },
+                { label: 'POSTS / WK', value: '4' },
               ].map((s) => (
                 <div
                   key={s.label}
@@ -765,10 +661,10 @@ export default async function LandingPage() {
           </b>{' '}
           Ship what works.
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 32, marginTop: 60 }}>
+        <div className="mk-stack" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 32, marginTop: 60 }}>
           {[
-            { step: '01', title: 'Connect', desc: 'Link your Instagram, TikTok, YouTube, and other accounts in one click.' },
-            { step: '02', title: 'Analyze', desc: 'Get your SMO Score, viral predictions, and AI-powered content suggestions instantly.' },
+            { step: '01', title: 'Connect', desc: 'Type your Instagram, TikTok or YouTube handle. No login, no password.' },
+            { step: '02', title: 'Analyze', desc: 'See your SMO Score, check your hooks, and get AI content ideas for your account.' },
             { step: '03', title: 'Create & Ship', desc: 'Use the AI Studio to write scripts, captions, and bios. Post with confidence.' },
           ].map((s) => (
             <div key={s.step}>
@@ -780,7 +676,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* Fintech Creator Platform — SEO section */}
+      {/* Creator platform — SEO section */}
       <section style={{ padding: '80px 28px 40px', borderTop: '1.5px solid rgba(243,239,230,.2)' }}>
         <div style={{ maxWidth: 800, margin: '0 auto' }}>
           <div
@@ -793,7 +689,7 @@ export default async function LandingPage() {
               color: 'var(--ink)',
             }}
           >
-            THE FINTECH CREATOR PLATFORM
+            FOR CREATORS WITHOUT A TEAM
           </div>
           <h2
             style={{
@@ -807,13 +703,13 @@ export default async function LandingPage() {
             }}
           >
             Social intelligence,{' '}
-            <span style={{ fontWeight: 900, fontStyle: 'normal' }}>built for fintech creators.</span>
+            <span style={{ fontWeight: 900, fontStyle: 'normal' }}>built for solo creators.</span>
           </h2>
           <p style={{ fontSize: 16, lineHeight: 1.7, opacity: 0.8, marginBottom: 20 }}>
-            Go Virall is the fintech social intelligence platform that gives creators an unfair advantage. Predict fintech viral posts before you publish with our AI-powered viral content analyzer. Track cross-platform creator metrics across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch &mdash; all from one dashboard.
+            Go Virall gives creators who run everything themselves the tools a social team would. Type your handle and see your public numbers across Instagram, TikTok, YouTube, X, LinkedIn, Facebook and Twitch in one dashboard. Check a hook before you post it.
           </p>
           <p style={{ fontSize: 16, lineHeight: 1.7, opacity: 0.8 }}>
-            Whether you need fintech social media analytics, AI content strategy, or financial influencer growth insights &mdash; Go Virall delivers the data and tools to help you grow faster and earn more. Start your fintech creator analytics free trial today.
+            Get captions, scripts and bios written for your account, an AI strategist that knows your goal, and a simple place to track brand deals and invoices. Free to start, no card needed.
           </p>
           <div style={{ display: 'flex', gap: 24, marginTop: 28, flexWrap: 'wrap' }}>
             <Link
@@ -840,7 +736,7 @@ export default async function LandingPage() {
 
       {/* Pricing Section */}
       <section style={{ padding: '90px 28px' }}>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: '120px 1fr 1fr',
@@ -863,11 +759,11 @@ export default async function LandingPage() {
             Invest<br />in your<span style={{ fontStyle: 'normal', fontWeight: 900 }}> growth.</span>
           </h2>
           <p style={{ fontSize: 15, lineHeight: 1.55, color: '#333', maxWidth: 340, justifySelf: 'end' }}>
-            No contracts, no credit card for free. Scale when you&apos;re ready. Annual billing trims 20%.
+            No contracts. No credit card for the free plan. Upgrade when you&apos;re ready.
           </p>
         </div>
 
-        <div className="grid-pricing" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20, maxWidth: 1080, margin: '0 auto' }}>
+        <div className="grid-pricing mk-stack" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20, maxWidth: 1080, margin: '0 auto' }}>
           {plans.map((plan, i) => (
             <PricingTier
               key={plan.tier}
@@ -875,7 +771,7 @@ export default async function LandingPage() {
               price={`$${(plan.priceMonthly / 100).toFixed(0)}`}
               tagline={plan.tagline}
               features={plan.features}
-              cta={plan.priceMonthly === 0 ? 'Start free &rarr;' : 'Start trial &rarr;'}
+              cta={plan.priceMonthly === 0 ? 'Start free &rarr;' : 'Get started &rarr;'}
               href="/signup"
               popular={i === 1}
             />

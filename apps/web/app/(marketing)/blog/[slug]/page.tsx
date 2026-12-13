@@ -349,7 +349,7 @@ export default async function BlogPostPage({
           Ready to grow smarter?
         </h3>
         <p style={{ fontSize: 15, opacity: 0.7, maxWidth: 420, margin: '0 auto 28px' }}>
-          Start your fintech creator analytics free trial. Viral scoring, AI Studio, and audience intelligence included.
+          Start free. Viral scoring, AI Studio, and audience intelligence included.
         </p>
         <Link
           href="/signup"

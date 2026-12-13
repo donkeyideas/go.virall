@@ -4,17 +4,17 @@ import Link from 'next/link';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'Fintech Social Media Analytics Tool | Go Virall Product Features',
+  title: 'Social Media Analytics Tool | Go Virall Product Features',
   description:
-    'The fintech viral content analyzer and cross-platform creator metrics tool. Predict viral posts, track fintech social media analytics, AI content strategy, and audience intelligence across 7 platforms.',
+    'Score your drafts, track your public numbers, and get AI captions and scripts in your voice across 7 platforms. No password needed.',
   keywords: [
-    'fintech social media analytics tool',
-    'fintech viral content analyzer',
-    'fintech cross-platform creator metrics',
-    'predict fintech viral posts',
-    'fintech creator platform',
+    'social media analytics tool',
+    'draft scorer',
+    'cross-platform creator metrics',
+    'hook checker',
+    'creator platform',
     'social media analytics',
-    'viral score predictions',
+    'viral score',
   ],
 };
 
@@ -23,12 +23,12 @@ const FEATURES = [
     id: 'viral-score',
     number: '01',
     title: 'Viral Score',
-    headline: 'Predict the hit before you post.',
+    headline: 'Check the hook before you post.',
     description:
-      'Predict fintech viral posts before you publish. Score every piece of content 0\u2013100 with our fintech viral content analyzer. It analyzes format, hook quality, posting window, and cross-platform creator metrics across Instagram, TikTok, YouTube, X, LinkedIn, Facebook, and Twitch.',
+      'Check your draft before you publish. Score every piece of content 0\u2013100 with our draft scorer. It grades the hook, caption, format and posting time for Instagram, TikTok, YouTube, X, LinkedIn, Facebook and Twitch.',
     color: 'var(--ink)',
     bg: 'var(--paper)',
-    stats: ['0\u2013100 score', '7 platforms', 'Real-time analysis'],
+    stats: ['0\u2013100 score', '7 platforms', 'One fix per draft'],
   },
   {
     id: 'ai-studio',
@@ -36,7 +36,7 @@ const FEATURES = [
     title: 'AI Studio',
     headline: 'Four tools. Your voice.',
     description:
-      'Generate scripts, captions, content ideas, and bios powered by AI that understands your brand. The studio learns from your best-performing content and writes in your tone \u2014 not generic filler.',
+      'Generate scripts, captions, content ideas, and bios powered by AI that knows your account, bio and goal, and writes in your tone \u2014 not generic filler.',
     color: 'var(--paper)',
     bg: 'var(--ink)',
     stats: ['Post Ideas', 'Captions', 'Scripts', 'Bio Generator'],
@@ -47,10 +47,10 @@ const FEATURES = [
     title: 'Audience Intelligence',
     headline: 'Know your people.',
     description:
-      'Understand who follows you, where they come from, and what content resonates with them. Demographics, interest graphs, behavior clusters \u2014 pitch brands with receipts, not guesses.',
+      'Followers, engagement and posting rhythm for your accounts and the ones you watch \u2014 pitch brands with receipts, not guesses.',
     color: 'var(--ink)',
     bg: 'var(--lime)',
-    stats: ['Demographics', 'Interest graphs', 'Behavior clusters'],
+    stats: ['Followers', 'Engagement rate', 'Posting rhythm'],
   },
   {
     id: 'smo-score',
@@ -116,7 +116,7 @@ export default function ProductPage() {
             color: '#555',
           }}
         >
-          The fintech social media analytics tool built for creators. Cross-platform creator metrics, an AI content strategist, audience intelligence, and a fintech viral content analyzer that predicts the hit before you post.
+          The social media analytics tool built for creators. Cross-platform creator metrics, an AI content strategist, audience intelligence, and a draft scorer that checks the hook before you post.
         </p>
       </section>
 
@@ -245,16 +245,13 @@ export default function ProductPage() {
           }}
         >
           <Link href="/intelligence" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Fintech Social Intelligence
+            Social Intelligence
           </Link>
           <Link href="/creators" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
             For Creators
           </Link>
           <Link href="/pricing" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Pricing &amp; Free Trial
-          </Link>
-          <Link href="/stories" style={{ color: 'inherit', textDecoration: 'underline', opacity: 0.6 }}>
-            Creator Stories
+            Pricing
           </Link>
         </nav>
       </section>

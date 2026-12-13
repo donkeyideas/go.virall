@@ -171,13 +171,13 @@ export default async function BlogTagPage({
           }}
         >
           Every Go Virall article on {canonical.toLowerCase()} — strategies, analytics,
-          and growth insights for fintech creators across 7 platforms.
+          and growth insights for creators across 7 platforms.
         </p>
       </section>
 
       {/* Posts Grid */}
       <section style={{ padding: '0 28px 80px' }}>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 1fr)',
@@ -281,7 +281,7 @@ export default async function BlogTagPage({
         >
           PUT IT INTO PRACTICE
         </h3>
-        <div
+        <div className="mk-stack"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
@@ -290,8 +290,8 @@ export default async function BlogTagPage({
         >
           {[
             { href: '/product', label: 'Product', copy: 'Viral scoring, AI Studio, and cross-platform creator metrics.' },
-            { href: '/intelligence', label: 'Intelligence', copy: 'AI content strategy and financial influencer growth insights.' },
-            { href: '/pricing', label: 'Pricing', copy: 'Start your fintech creator analytics free trial. No card required.' },
+            { href: '/intelligence', label: 'Intelligence', copy: 'AI content strategy and creator growth insights.' },
+            { href: '/pricing', label: 'Pricing', copy: 'Start free. No card required.' },
           ].map((link) => (
             <Link
               key={link.href}

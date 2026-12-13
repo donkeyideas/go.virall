@@ -16,8 +16,12 @@ export default function SignUpClient() {
     const result = await signUp(formData);
     if (result?.error) {
       setError(result.error);
+    } else if (result && 'redirectTo' in result && result.redirectTo) {
+      // Full navigation so the new auth cookies are picked up everywhere.
+      window.location.assign(result.redirectTo);
+      return;
     } else if (result?.success) {
-      setSuccess(result.message ?? 'Check your email to verify your account.');
+      setSuccess(('message' in result && result.message) || 'Check your email to verify your account.');
     }
     setLoading(false);
   }

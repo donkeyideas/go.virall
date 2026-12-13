@@ -35,13 +35,15 @@ export async function completeOnboarding(data: {
 
     if (error) return { error: `Update failed: ${error.message}` };
   } else {
-    // No row — insert with admin
-    const handle = (user.email ?? 'user')
-      .split('@')[0]
-      .toLowerCase()
-      .replace(/[^a-z0-9_]/g, '')
-      .slice(0, 30)
-      .padEnd(3, '_');
+    // No row (the signup trigger skipped it) — insert with admin, using the same
+    // collision-proof handle function as the trigger (migration 022).
+    const seed = (user.email ?? 'user').split('@')[0];
+    const { data: madeHandle } = await admin.rpc('make_unique_handle', { seed });
+    const fallback = seed.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24).padEnd(3, '_');
+    const handle =
+      typeof madeHandle === 'string' && madeHandle
+        ? madeHandle
+        : `${fallback}_${Math.random().toString(36).slice(2, 6)}`;
 
     const { error } = await admin.from('users').insert({
       id: user.id,

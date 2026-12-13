@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createAdminClient } from '@govirall/db/admin';
+import { upsertStripeSubscription, userIdForSubscription } from '@/lib/stripe-sync';
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -8,20 +9,29 @@ function getStripe() {
   return new Stripe(key);
 }
 
+type Admin = ReturnType<typeof createAdminClient>;
+
+/**
+ * Stripe webhook.
+ *
+ * Events are logged first with processed = false and marked processed only after
+ * they're handled. If handling throws, we record the error and return 500, so
+ * Stripe retries instead of the event being silently dropped.
+ *
+ * Subscribe this endpoint to: checkout.session.completed,
+ * customer.subscription.created, customer.subscription.updated,
+ * customer.subscription.deleted, invoice.payment_failed.
+ */
 export async function POST(req: NextRequest) {
   const stripe = getStripe();
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
   if (!webhookSecret) {
     return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 });
   }
 
   const body = await req.text();
   const sig = req.headers.get('stripe-signature');
-
-  if (!sig) {
-    return NextResponse.json({ error: 'Missing signature' }, { status: 400 });
-  }
+  if (!sig) return NextResponse.json({ error: 'Missing signature' }, { status: 400 });
 
   let event: Stripe.Event;
   try {
@@ -31,108 +41,100 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const admin = createAdminClient();
 
-  // Idempotency check
-  const { data: existing } = await supabase
+  const { data: existing } = await admin
     .from('stripe_events')
-    .select('id')
+    .select('id, processed')
     .eq('id', event.id)
-    .single();
-
-  if (existing) {
+    .maybeSingle();
+  if (existing?.processed) {
     return NextResponse.json({ received: true, duplicate: true });
   }
+  if (!existing) {
+    await admin.from('stripe_events').insert({
+      id: event.id,
+      type: event.type,
+      payload: JSON.parse(JSON.stringify(event.data.object)),
+      processed: false,
+    });
+  }
 
-  // Record event
-  await supabase.from('stripe_events').insert({
-    id: event.id,
-    type: event.type,
-    payload: JSON.parse(JSON.stringify(event.data.object)),
-    processed: true,
-  });
+  try {
+    await handle(stripe, admin, event);
+    await admin
+      .from('stripe_events')
+      .update({ processed: true, processed_at: new Date().toISOString(), error: null })
+      .eq('id', event.id);
+    return NextResponse.json({ received: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[Stripe Webhook] handling failed:', event.type, message);
+    await admin.from('stripe_events').update({ error: message }).eq('id', event.id);
+    return NextResponse.json({ error: 'handling failed' }, { status: 500 });
+  }
+}
 
-  // Handle events
+async function handle(stripe: Stripe, admin: Admin, event: Stripe.Event) {
   switch (event.type) {
     case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session;
-      const userId = session.client_reference_id;
-      const tier = session.metadata?.tier ?? 'creator';
-
-      if (userId && session.subscription) {
-        const sub = await stripe.subscriptions.retrieve(
-          session.subscription as string,
-          { expand: ['latest_invoice'] },
-        );
-
-        const inv = sub.latest_invoice as Stripe.Invoice | null;
-        const periodStart = inv?.period_start ?? sub.start_date;
-        const periodEnd = inv?.period_end ?? (periodStart + 30 * 86400);
-
-        const item = sub.items.data[0];
-        const stripePriceId = typeof item?.price === 'string' ? item.price : item?.price?.id ?? '';
-
-        await supabase.from('subscriptions').upsert(
-          {
-            user_id: userId,
-            stripe_customer_id: session.customer as string,
-            stripe_subscription_id: sub.id,
-            stripe_price_id: stripePriceId,
-            tier,
-            status: sub.status,
-            current_period_start: new Date(periodStart * 1000).toISOString(),
-            current_period_end: new Date(periodEnd * 1000).toISOString(),
-          },
-          { onConflict: 'user_id' },
-        );
-
-        await supabase.rpc('sync_user_subscription_tier', { p_user_id: userId });
-      }
-      break;
+      if (!session.subscription) return;
+      const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+      const userId = session.client_reference_id ?? (await userIdForSubscription(admin, sub));
+      if (userId) await upsertStripeSubscription(admin, userId, sub);
+      return;
     }
 
+    case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
-      const subscription = event.data.object as Stripe.Subscription;
-      const { data: existingSub } = await supabase
+      const sub = event.data.object as Stripe.Subscription;
+      const { data: row } = await admin
         .from('subscriptions')
         .select('user_id')
-        .eq('stripe_subscription_id', subscription.id)
-        .single();
+        .eq('stripe_subscription_id', sub.id)
+        .maybeSingle();
 
-      if (existingSub) {
-        // Get period dates from the latest invoice
-        let periodStart = subscription.start_date;
-        let periodEnd = periodStart + 30 * 86400;
-        if (subscription.latest_invoice && typeof subscription.latest_invoice === 'string') {
-          const inv = await stripe.invoices.retrieve(subscription.latest_invoice);
-          periodStart = inv.period_start;
-          periodEnd = inv.period_end;
-        }
-
-        await supabase
-          .from('subscriptions')
-          .update({
-            status: subscription.status,
-            current_period_start: new Date(periodStart * 1000).toISOString(),
-            current_period_end: new Date(periodEnd * 1000).toISOString(),
-            canceled_at: subscription.canceled_at
-              ? new Date(subscription.canceled_at * 1000).toISOString()
-              : null,
-          })
-          .eq('stripe_subscription_id', subscription.id);
-
-        await supabase.rpc('sync_user_subscription_tier', { p_user_id: existingSub.user_id });
+      if (row) {
+        await upsertStripeSubscription(admin, row.user_id, sub);
+        return;
       }
-      break;
+
+      // No row yet: the webhook beat activateSubscription, or activation never ran.
+      // Fall back to the user id we put in the subscription's metadata, but only
+      // for subscriptions that grant access, so an abandoned checkout never
+      // overwrites someone's real subscription.
+      const userId = sub.metadata?.user_id;
+      if (userId && ['active', 'trialing', 'past_due'].includes(sub.status)) {
+        await upsertStripeSubscription(admin, userId, sub);
+      }
+      return;
     }
 
     case 'invoice.payment_failed': {
       const invoice = event.data.object as Stripe.Invoice;
-      console.warn('[Stripe] Payment failed for customer:', invoice.customer);
-      break;
+      const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+      if (!customerId) return;
+      const { data: row } = await admin
+        .from('subscriptions')
+        .select('user_id')
+        .eq('stripe_customer_id', customerId)
+        .maybeSingle();
+      if (!row) {
+        console.warn('[Stripe] payment failed for unknown customer', customerId);
+        return;
+      }
+      // In-app notice. Email for this lands with the email work in Phase 3.
+      await admin.from('notifications').insert({
+        user_id: row.user_id,
+        kind: 'system',
+        title: 'Your payment didn’t go through',
+        body: 'We couldn’t charge your card for Go Virall. Update your payment method in Settings, Billing to keep your plan.',
+        deep_link: '/settings#billing',
+        metadata: { stripe_invoice_id: invoice.id },
+      });
+      return;
     }
   }
-
-  return NextResponse.json({ received: true });
 }
