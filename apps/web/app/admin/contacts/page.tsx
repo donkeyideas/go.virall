@@ -1,5 +1,6 @@
 import { createAdminClient } from '@govirall/db/admin';
 import { ContactsClient } from './contacts-client';
+import { bulkCounts } from '../../../lib/actions/admin/contacts';
 
 export default async function AdminContactsPage() {
   const admin = createAdminClient();
@@ -28,8 +29,11 @@ export default async function AdminContactsPage() {
       .eq('priority', 'urgent'),
   ]);
 
+  const bulk = await bulkCounts().catch(() => ({ followers: 0, spam: 0 }));
+
   return (
     <ContactsClient
+      bulk={bulk}
       tickets={(ticketsRes.data ?? []).map((t) => ({
         id: t.id,
         fromName: t.from_name,

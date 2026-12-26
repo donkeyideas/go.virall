@@ -6,7 +6,7 @@ import { AdminTable, type AdminColumn } from '../_components/AdminTable';
 import { AdminStatusBadge } from '../_components/AdminStatusBadge';
 import { AdminModal } from '../_components/AdminModal';
 import { AdminTabs } from '../_components/AdminTabs';
-import { updateTicket, deleteTicket } from '../../../lib/actions/admin/contacts';
+import { updateTicket, deleteTicket, sendFollowerReply, replyAllFollowerTickets, closeSpamTickets } from '../../../lib/actions/admin/contacts';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -40,6 +40,7 @@ type Props = {
   inProgressCount: number;
   resolvedCount: number;
   urgentCount: number;
+  bulk?: { followers: number; spam: number };
 };
 
 type Toast = { message: string; type: 'success' | 'error' };
@@ -133,6 +134,7 @@ export function ContactsClient({
   inProgressCount,
   resolvedCount,
   urgentCount,
+  bulk,
 }: Props) {
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets);
   const [selected, setSelected] = useState<Ticket | null>(null);
@@ -186,6 +188,44 @@ export function ContactsClient({
     },
     [showToast],
   );
+
+  /* -- Bulk tools -- */
+  const [bulkLeft, setBulkLeft] = useState(bulk ?? { followers: 0, spam: 0 });
+  const BTN: React.CSSProperties = {
+    padding: '8px 14px',
+    fontSize: 12,
+    fontWeight: 600,
+    background: 'var(--admin-surface-2, #1f2128)',
+    color: 'var(--fg, #e2e4ea)',
+    border: '1px solid var(--admin-border, #2a2b33)',
+    borderRadius: 4,
+    fontFamily: 'inherit',
+  };
+  const handleReplyAll = useCallback(async () => {
+    if (!window.confirm(`Email the "we don't sell followers" reply to ${bulkLeft.followers} people and mark their tickets resolved?`)) return;
+    setLoading(true);
+    const r = await replyAllFollowerTickets();
+    setLoading(false);
+    if ('error' in r && r.error) return showToast(r.error, 'error');
+    showToast(`Sent ${'sent' in r ? r.sent : 0} replies${'failed' in r && r.failed ? `, ${r.failed} failed` : ''}. Refresh to see them resolved.`, 'success');
+    setBulkLeft((b) => ({ ...b, followers: 0 }));
+  }, [bulkLeft.followers, showToast]);
+  const handleCloseSpam = useCallback(async () => {
+    setLoading(true);
+    const r = await closeSpamTickets();
+    setLoading(false);
+    showToast(`Closed ${'closed' in r ? r.closed : 0} spam tickets. Refresh to update the list.`, 'success');
+    setBulkLeft((b) => ({ ...b, spam: 0 }));
+  }, [showToast]);
+  const handleFollowerReply = useCallback(async (id: string) => {
+    setLoading(true);
+    const r = await sendFollowerReply(id);
+    setLoading(false);
+    if ('error' in r && r.error) return showToast(r.error, 'error');
+    setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, status: 'resolved', resolvedAt: new Date().toISOString() } : t)));
+    setSelected((s) => (s && s.id === id ? { ...s, status: 'resolved', resolvedAt: new Date().toISOString() } : s));
+    showToast('Reply sent and ticket resolved', 'success');
+  }, [showToast]);
 
   /* -- Delete ticket -- */
   const handleDelete = useCallback(
@@ -337,6 +377,26 @@ export function ContactsClient({
         <AdminStatCard label="Urgent" value={urgentCount.toString()} icon="&#9873;" accent="red" />
       </div>
 
+      {/* Bulk tools for the old Custom Plan inbox */}
+      {(bulkLeft.followers > 0 || bulkLeft.spam > 0) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20, padding: '14px 16px', border: '1px solid var(--admin-border, #2a2b33)', borderRadius: 6 }}>
+          <span style={{ fontSize: 13, color: 'var(--fg, #e2e4ea)', flex: '1 1 260px' }}>
+            {bulkLeft.followers > 0 && <>{bulkLeft.followers} open tickets ask us to sell followers, likes or views. </>}
+            {bulkLeft.spam > 0 && <>{bulkLeft.spam} look like bot spam.</>}
+          </span>
+          {bulkLeft.followers > 0 && (
+            <button onClick={handleReplyAll} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
+              Reply to all {bulkLeft.followers}
+            </button>
+          )}
+          {bulkLeft.spam > 0 && (
+            <button onClick={handleCloseSpam} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
+              Close {bulkLeft.spam} spam
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Status Filter Tabs */}
       <AdminTabs tabs={STATUS_TABS} active={statusFilter} onChange={setStatusFilter} />
 
@@ -447,6 +507,26 @@ export function ContactsClient({
                 paddingTop: 16,
               }}
             >
+              {selected.status !== 'resolved' && selected.status !== 'closed' && (
+                <button
+                  onClick={() => handleFollowerReply(selected.id)}
+                  disabled={loading}
+                  title="Emails our standard reply: we don't sell followers, here's what we do instead"
+                  style={{
+                    padding: '7px 16px',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: 'var(--admin-surface-2, #1f2128)',
+                    color: 'var(--fg, #e2e4ea)',
+                    border: '1px solid var(--admin-border, #2a2b33)',
+                    borderRadius: 4,
+                    cursor: loading ? 'wait' : 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  Send followers reply
+                </button>
+              )}
               {selected.status !== 'in_progress' && selected.status !== 'resolved' && (
                 <button
                   onClick={() => handleStatusChange(selected.id, 'in_progress')}

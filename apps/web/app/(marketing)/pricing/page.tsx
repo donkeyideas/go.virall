@@ -68,6 +68,10 @@ export default async function PricingPage() {
           }}
         >
           Start free. No contracts, no credit card. Scale when you&apos;re ready.
+          <br />
+          <span style={{ display: 'inline-block', marginTop: 10, fontWeight: 600, color: 'var(--ink)' }}>
+            Plans pay for tools and insights. We don&apos;t sell followers, likes or views.
+          </span>
         </p>
       </section>
 

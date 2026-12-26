@@ -43,6 +43,7 @@ export const metadata: Metadata = {
 export default async function LandingPage() {
   const allPlans = await getPublicPlans();
   const plans = allPlans.filter((p) => p.tier === 'free' || p.tier === 'creator');
+  const trialDays = Math.max(0, Math.min(30, Number(process.env.TRIAL_DAYS ?? 7) || 0));
   return (
     <main data-theme="neon-editorial" style={{ background: 'var(--paper)', color: 'var(--ink)', fontFamily: 'var(--font-inter), Inter, sans-serif', overflowX: 'hidden' }}>
       <JsonLd data={softwareAppSchema()} />
@@ -126,6 +127,9 @@ export default async function LandingPage() {
                 Growing.
               </span>
             </h1>
+            <p style={{ fontSize: 17, lineHeight: 1.5, maxWidth: 560, margin: '22px 0 0', color: '#333' }}>
+              We don&apos;t sell followers. We show you what to post to earn real ones: your score, the posts that are working, and one idea every morning.
+            </p>
             <HandleScoreBox />
             <div
               style={{
@@ -753,8 +757,8 @@ export default async function LandingPage() {
               price={`$${(plan.priceMonthly / 100).toFixed(0)}`}
               tagline={plan.tagline}
               features={plan.features}
-              cta={plan.priceMonthly === 0 ? 'Start free &rarr;' : 'Get started &rarr;'}
-              href="/signup"
+              cta={plan.priceMonthly === 0 ? 'Start free &rarr;' : trialDays ? `Start ${trialDays}-day free trial &rarr;` : 'Get started &rarr;'}
+              href={plan.priceMonthly === 0 ? '/signup' : `/signup?plan=${plan.tier}`}
               popular={i === 1}
             />
           ))}
