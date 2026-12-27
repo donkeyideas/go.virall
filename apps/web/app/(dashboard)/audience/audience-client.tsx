@@ -258,6 +258,7 @@ export function AudienceClient({
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ color: meta?.color ?? 'var(--fg)', display: 'inline-flex' }}>{meta?.icon}</span>
                         <span style={{ fontSize: 13, color: 'var(--fg)' }}>{meta?.label ?? p.platform}</span>
+                        {p.platform_username ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>@{p.platform_username.replace(/^@/, '')}</span> : null}
                       </span>
                       <span style={{ fontSize: 14, fontWeight: 600, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg)' }}>
                         {(p.follower_count ?? 0).toLocaleString()}
@@ -327,12 +328,17 @@ export function AudienceClient({
                 </div>
                 <div style={innerItemStyle}>
                   <p style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>Growth</p>
-                  <p style={{ fontSize: 16, fontWeight: 600, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: 'var(--color-good, #22c55e)' }}>
-                    +{((snapshots[snapshots.length - 1]?.follower_count ?? 0) - (snapshots[0]?.follower_count ?? 0)).toLocaleString()}
-                  </p>
+                  {(() => {
+                    const diff = (snapshots[snapshots.length - 1]?.follower_count ?? 0) - (snapshots[0]?.follower_count ?? 0);
+                    return (
+                      <p style={{ fontSize: 16, fontWeight: 600, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: diff < 0 ? 'var(--color-bad, #ef4444)' : 'var(--color-good, #22c55e)' }}>
+                        {diff > 0 ? '+' : ''}{diff.toLocaleString()}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
-              <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12 }}>{snapshots.length} data points</p>
+              <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12 }}>{snapshots.length === 1 ? 'Tracking started today' : `${snapshots.length} days tracked`}</p>
             </>
           ) : (
             <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
@@ -609,7 +615,7 @@ export function AudienceClient({
                     </div>
                   );
                 })}
-              {connectedPlatforms.length >= 5 && (
+              {['instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'facebook', 'twitch'].every((p) => connectedPlatforms.some((c) => c.platform === p)) && (
                 <div style={{ ...cardStyle, gridColumn: 'span 3', textAlign: 'center', padding: '40px 24px' }}>
                   <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg)', marginBottom: 4 }}>
                     All platforms connected

@@ -133,8 +133,8 @@ function GlassGauge({
           }}
         >
           {factors.slice(0, 3).map((f) => (
-            <div key={f.label}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.15em', color: 'var(--muted)' }}>
+            <div key={f.label} style={{ minWidth: 0 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.06em', color: 'var(--muted)', overflowWrap: 'anywhere' }}>
                 {f.label.toUpperCase()}
               </div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, marginTop: 4, color: 'var(--fg)' }}>
@@ -234,8 +234,8 @@ function EditorialGauge({
           {factors && factors.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, paddingTop: 16, borderTop: '1px dashed rgba(255,255,255,.25)' }}>
               {factors.slice(0, 3).map((f) => (
-                <div key={f.label}>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.14em', color: '#aaa' }}>
+                <div key={f.label} style={{ minWidth: 0 }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.06em', color: '#aaa', overflowWrap: 'anywhere' }}>
                     {f.label.toUpperCase()}
                   </div>
                   <div style={{ fontFamily: 'var(--font-display)', fontWeight: 300, fontStyle: 'italic', fontSize: 24, marginTop: 4, letterSpacing: '-.02em' }}>

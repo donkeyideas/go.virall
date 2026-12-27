@@ -111,7 +111,7 @@ export function GoVirallClient({ theme, overall, status, signals, trendData, act
           )}
         </h1>
         <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 8, maxWidth: 520 }}>
-          Your viral prediction engine. Most creators score 10&ndash;30. When this number climbs, something real is happening.
+          Your momentum this week: how hard your posts and followers are moving right now. Your SMO score is different; it measures how well your accounts are set up. Most creators sit between 10 and 30 here.
         </p>
       </div>
 
@@ -341,7 +341,7 @@ export function GoVirallClient({ theme, overall, status, signals, trendData, act
 
       {/* ── Momentum Trend Chart ── */}
       <div style={{ ...cardStyle, marginBottom: 24 }}>
-        <div style={{ ...monoLabel, fontSize: 11, letterSpacing: '.18em', marginBottom: 16 }}>MOMENTUM OVER TIME</div>
+        <div style={{ ...monoLabel, fontSize: 11, letterSpacing: '.18em', marginBottom: 16 }}>SMO SCORE OVER TIME</div>
         {trendData.length < 2 ? (
           <div
             style={{

@@ -2,6 +2,7 @@ import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { AudienceClient } from './audience-client';
 import { findOutliers } from '@/lib/competitor-sync';
+import { dailyFollowerTotals } from '@/lib/activity';
 
 export default async function AudiencePage() {
   const supabase = await createServerClient();
@@ -23,13 +24,14 @@ export default async function AudiencePage() {
       .from('platform_accounts_safe')
       .select('id, platform, platform_username, follower_count, sync_status')
       .eq('user_id', userId),
-    // Latest 90 snapshots, put back in time order below.
+    // 90 days of snapshots for every account, combined into one total per day below.
     admin
       .from('audience_snapshots')
       .select('platform_account_id, follower_count, captured_at')
       .eq('user_id', userId)
+      .gte('captured_at', new Date(Date.now() - 90 * 86400000).toISOString())
       .order('captured_at', { ascending: false })
-      .limit(90),
+      .limit(5000),
     admin
       .from('competitors')
       .select('id, platform, handle, label, follower_count, engagement_rate, added_at')
@@ -46,7 +48,9 @@ export default async function AudiencePage() {
 
   const theme = profileRes.data?.theme ?? 'glassmorphic';
   const platforms = platformsRes.data ?? [];
-  const snapshots = [...(snapshotsRes.data ?? [])].reverse();
+  const healthy = new Set(platforms.filter((p) => p.sync_status === 'healthy').map((p) => p.id as string));
+  // One total per day (it used to show the first and last raw snapshot, of whichever accounts, so 0 to 0).
+  const snapshots = dailyFollowerTotals(snapshotsRes.data ?? [], healthy).map((d) => ({ platform_account_id: 'all', follower_count: d.followers, captured_at: `${d.date}T12:00:00Z` }));
   const competitors = competitorsRes.data ?? [];
 
   // Best posts in the last 30 days, compared with the typical post.

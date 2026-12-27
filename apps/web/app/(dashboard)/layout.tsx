@@ -30,7 +30,7 @@ export default async function DashboardLayout({
   const admin = createAdminClient();
   const { data: profile } = await admin
     .from('users')
-    .select('display_name, avatar_url, handle, theme, onboarded_at, role')
+    .select('display_name, avatar_url, handle, theme, onboarded_at, role, subscription_tier')
     .eq('id', user.id)
     .single();
 
@@ -45,6 +45,18 @@ export default async function DashboardLayout({
   after(() => onVisit(visitor));
 
   const theme = profile?.theme ?? 'glassmorphic';
+
+  // Upgrade card only for free users, with the live Creator price.
+  let upgrade: { price: string } | null = null;
+  if ((profile?.subscription_tier ?? 'free') === 'free') {
+    const { data: plan } = await admin
+      .from('subscription_plans')
+      .select('price_monthly')
+      .eq('tier', 'creator')
+      .maybeSingle();
+    const cents = Number(plan?.price_monthly ?? 1900);
+    upgrade = { price: `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}` };
+  }
 
   return (
     <>
@@ -63,6 +75,7 @@ export default async function DashboardLayout({
         avatarUrl={profile?.avatar_url ?? undefined}
         handle={profile?.handle ?? undefined}
         isAdmin={profile?.role === 'admin'}
+        upgrade={upgrade}
       >
         {children}
         <LimitPrompt />

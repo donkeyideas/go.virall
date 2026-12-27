@@ -247,7 +247,7 @@ function SidebarToday({
           variant={kpiVariants[3]}
           glowColor="var(--amber)"
           change={connectedPlatformCount > 0 ? 'connected' : undefined}
-          changeDirection="up"
+          changeDirection="flat"
         />
       </div>
 
@@ -553,7 +553,7 @@ function EngagementCard({ theme, engagementRate, connectedPlatformCount, smoScor
             textTransform: 'uppercase',
             marginBottom: 8,
           }}>
-            F/F RATIO
+            ENGAGEMENT
           </div>
           <div
             style={{
@@ -569,7 +569,7 @@ function EngagementCard({ theme, engagementRate, connectedPlatformCount, smoScor
             {engagementRate > 0 ? (
               <>
                 {engagementRate.toFixed(1)}
-                <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--muted)', marginLeft: 2, ...(isEditorial || isNeumorphic ? {} : { WebkitTextFillColor: 'var(--muted)', background: 'none', WebkitBackgroundClip: 'unset' }) }}>x</span>
+                <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--muted)', marginLeft: 2, ...(isEditorial || isNeumorphic ? {} : { WebkitTextFillColor: 'var(--muted)', background: 'none', WebkitBackgroundClip: 'unset' }) }}>%</span>
               </>
             ) : '--'}
           </div>
@@ -630,7 +630,7 @@ function NeumorphicToday({
         <KpiCard label="Followers" value={totalFollowers > 0 ? fmtK(totalFollowers) : '--'} theme="neumorphic" variant="default" glowColor="var(--violet)" />
         <KpiCard label="Posts" value={postCount > 0 ? String(postCount) : '--'} theme="neumorphic" variant="lime" glowColor="var(--rose)" />
         <KpiCard label="Revenue" value={wonDealValue > 0 ? fmt(wonDealValue) : '$0'} theme="neumorphic" variant="dark" glowColor="var(--cyan)" />
-        <KpiCard label="Platforms" value={String(connectedPlatformCount)} theme="neumorphic" variant="hot" glowColor="var(--amber)" change={connectedPlatformCount > 0 ? 'connected' : undefined} changeDirection="up" />
+        <KpiCard label="Platforms" value={String(connectedPlatformCount)} theme="neumorphic" variant="hot" glowColor="var(--amber)" change={connectedPlatformCount > 0 ? 'connected' : undefined} changeDirection="flat" />
       </div>
 
       {/* Main grid: Score + Strategist */}

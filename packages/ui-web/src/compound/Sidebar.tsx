@@ -18,7 +18,7 @@ const WORKSPACE_ITEMS = [
   { href: '/settings', label: 'Settings', icon: 'M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
 ];
 
-export function Sidebar({ theme }: { theme: string }) {
+export function Sidebar({ theme, upgrade }: { theme: string; upgrade?: { price: string } | null }) {
   const pathname = usePathname();
   const isEditorial = theme === 'neon-editorial';
 
@@ -104,7 +104,8 @@ export function Sidebar({ theme }: { theme: string }) {
       </NavGroup>
 
 
-      {/* Upgrade card */}
+      {/* Upgrade card: free users only, price from subscription_plans (it said $29 after the move to $19). */}
+      {upgrade ? (
       <div style={{ marginTop: 'auto', padding: isEditorial ? 20 : 14, borderTop: isEditorial ? '1.5px solid var(--ink)' : 'none' }}>
         <div
           style={{
@@ -144,10 +145,10 @@ export function Sidebar({ theme }: { theme: string }) {
           >
             {isEditorial ? (
               <>
-                Go <em style={{ color: 'var(--lime)', fontStyle: 'italic' }}>Pro.</em>
+                Go <em style={{ color: 'var(--lime)', fontStyle: 'italic' }}>Creator.</em>
               </>
             ) : (
-              'Unlock Pro'
+              'Try Creator'
             )}
           </h4>
           <p
@@ -159,7 +160,7 @@ export function Sidebar({ theme }: { theme: string }) {
               position: 'relative',
             }}
           >
-            Unlimited analyses, AI strategist, deals CRM.
+            Unlimited AI writing, rival tracking and your daily post idea. 7 days free, then {upgrade.price}/mo.
           </p>
           <button
             onClick={() => {
@@ -184,10 +185,13 @@ export function Sidebar({ theme }: { theme: string }) {
               position: 'relative',
             }}
           >
-            Upgrade — $29/mo
+            Start free trial
           </button>
         </div>
       </div>
+      ) : (
+        <div style={{ marginTop: 'auto' }} />
+      )}
     </aside>
   );
 }

@@ -254,7 +254,7 @@ export function SmoScoreClient({ theme, score, factors, computedAt, connectedCou
             </div>
             <p style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
               {score !== null
-                ? `Top ${100 - score}% of creators`
+                ? scoreLine(score)
                 : 'Click "Compute Score" to analyze your presence'}
             </p>
           </div>
@@ -402,9 +402,17 @@ function NeumorphicScoreGauge({ score, getGrade }: { score: number | null; getGr
       </div>
       <p style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
         {score !== null
-          ? `Top ${100 - score}% of creators`
+          ? scoreLine(score)
           : 'Click "Compute Score" to analyze your presence'}
       </p>
     </div>
   );
+}
+
+/** Plain meaning of the score. It used to say "Top 87% of creators" for a 13, which was neither a real percentile nor good news. */
+function scoreLine(score: number) {
+  if (score >= 80) return 'Strong. You are set up to grow.';
+  if (score >= 60) return 'Good. A few fixes below will move it.';
+  if (score >= 40) return 'Room to grow. Start with the lowest factor.';
+  return 'Early days. Most new accounts start between 10 and 30.';
 }

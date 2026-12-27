@@ -13,9 +13,11 @@ type Props = {
   avatarUrl?: string;
   handle?: string;
   isAdmin?: boolean;
+  /** Set for free users; null hides the upgrade card. */
+  upgrade?: { price: string } | null;
 };
 
-export function DashboardShell({ theme, children, displayName, avatarUrl, handle, isAdmin }: Props) {
+export function DashboardShell({ theme, children, displayName, avatarUrl, handle, isAdmin, upgrade }: Props) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
@@ -34,7 +36,7 @@ export function DashboardShell({ theme, children, displayName, avatarUrl, handle
   // Glassmorphic or neon-editorial: sidebar layout
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'var(--sidebar-width) 1fr', minHeight: '100vh' }}>
-      <Sidebar theme={theme} />
+      <Sidebar theme={theme} upgrade={upgrade} />
       <main style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <TopBar theme={theme} displayName={displayName} avatarUrl={avatarUrl} isAdmin={isAdmin} />
         {/* The ticker showed four hardcoded dashes to everyone; off until it has real values. */}

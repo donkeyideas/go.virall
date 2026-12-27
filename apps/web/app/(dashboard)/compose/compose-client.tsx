@@ -620,30 +620,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [], 
                 }
               }}
             />
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              {['creator', 'contentcreator', 'growthhacking', 'socialmedia', 'viral', 'trending']
-                .filter((s) => !hashtags.includes(s))
-                .map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => setHashtags([...hashtags, suggestion])}
-                    style={{
-                      padding: '4px 12px',
-                      fontSize: 12,
-                      borderRadius: 999,
-                      cursor: 'pointer',
-                      transition: 'all .2s',
-                      ...(isEditorial
-                        ? { border: '1px dashed var(--rule, rgba(0,0,0,.2))', background: 'transparent', color: 'var(--muted)' }
-                        : isNeumorphic
-                        ? { border: '1px dashed var(--line)', background: 'transparent', color: 'var(--muted)' }
-                        : { border: '1px dashed var(--line)', background: 'transparent', color: 'var(--muted)' }),
-                    }}
-                  >
-                    #{suggestion}
-                  </button>
-                ))}
-            </div>
+            {/* The generic suggestions (#viral, #trending, #growthhacking) were removed: they don't help reach. */}
           </div>
 
           {/* Actions */}

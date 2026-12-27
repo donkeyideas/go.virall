@@ -6,7 +6,7 @@ import { AdminTable, type AdminColumn } from '../_components/AdminTable';
 import { AdminStatusBadge } from '../_components/AdminStatusBadge';
 import { AdminModal } from '../_components/AdminModal';
 import { AdminTabs } from '../_components/AdminTabs';
-import { updateTicket, deleteTicket, sendFollowerReply, replyAllFollowerTickets, closeSpamTickets } from '../../../lib/actions/admin/contacts';
+import { updateTicket, deleteTicket, sendFollowerReply, replyAllFollowerTickets, closeSpamTickets, deleteDoneTickets, deleteFlaggedTickets } from '../../../lib/actions/admin/contacts';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -40,7 +40,7 @@ type Props = {
   inProgressCount: number;
   resolvedCount: number;
   urgentCount: number;
-  bulk?: { followers: number; spam: number };
+  bulk?: { followers: number; spam: number; done?: number };
 };
 
 type Toast = { message: string; type: 'success' | 'error' };
@@ -190,7 +190,7 @@ export function ContactsClient({
   );
 
   /* -- Bulk tools -- */
-  const [bulkLeft, setBulkLeft] = useState(bulk ?? { followers: 0, spam: 0 });
+  const [bulkLeft, setBulkLeft] = useState({ followers: bulk?.followers ?? 0, spam: bulk?.spam ?? 0, done: bulk?.done ?? 0 });
   const BTN: React.CSSProperties = {
     padding: '8px 14px',
     fontSize: 12,
@@ -217,6 +217,26 @@ export function ContactsClient({
     showToast(`Closed ${'closed' in r ? r.closed : 0} spam tickets. Refresh to update the list.`, 'success');
     setBulkLeft((b) => ({ ...b, spam: 0 }));
   }, [showToast]);
+  const handleDeleteDone = useCallback(async () => {
+    if (!window.confirm(`Permanently delete ${bulkLeft.done} resolved and closed tickets? This can't be undone.`)) return;
+    setLoading(true);
+    const r = await deleteDoneTickets();
+    setLoading(false);
+    if ('error' in r && r.error) return showToast(r.error, 'error');
+    setTickets((prev) => prev.filter((t) => t.status !== 'resolved' && t.status !== 'closed'));
+    showToast(`Deleted ${'deleted' in r ? r.deleted : 0} tickets.`, 'success');
+    setBulkLeft((b) => ({ ...b, done: 0 }));
+  }, [bulkLeft.done, showToast]);
+  const handleDeleteFlagged = useCallback(async () => {
+    const n = bulkLeft.followers + bulkLeft.spam;
+    if (!window.confirm(`Permanently delete ${n} open tickets that ask for followers or are spam, without replying? This can't be undone.`)) return;
+    setLoading(true);
+    const r = await deleteFlaggedTickets();
+    setLoading(false);
+    if ('error' in r && r.error) return showToast(r.error, 'error');
+    showToast(`Deleted ${'deleted' in r ? r.deleted : 0} tickets. Refresh to update the list.`, 'success');
+    setBulkLeft((b) => ({ ...b, followers: 0, spam: 0 }));
+  }, [bulkLeft.followers, bulkLeft.spam, showToast]);
   const handleFollowerReply = useCallback(async (id: string) => {
     setLoading(true);
     const r = await sendFollowerReply(id);
@@ -378,11 +398,12 @@ export function ContactsClient({
       </div>
 
       {/* Bulk tools for the old Custom Plan inbox */}
-      {(bulkLeft.followers > 0 || bulkLeft.spam > 0) && (
+      {(bulkLeft.followers > 0 || bulkLeft.spam > 0 || bulkLeft.done > 0) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20, padding: '14px 16px', border: '1px solid var(--admin-border, #2a2b33)', borderRadius: 6 }}>
           <span style={{ fontSize: 13, color: 'var(--fg, #e2e4ea)', flex: '1 1 260px' }}>
             {bulkLeft.followers > 0 && <>{bulkLeft.followers} open tickets ask us to sell followers, likes or views. </>}
-            {bulkLeft.spam > 0 && <>{bulkLeft.spam} look like bot spam.</>}
+            {bulkLeft.spam > 0 && <>{bulkLeft.spam} look like bot spam. </>}
+            {bulkLeft.done > 0 && <>{bulkLeft.done} are resolved or closed.</>}
           </span>
           {bulkLeft.followers > 0 && (
             <button onClick={handleReplyAll} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
@@ -392,6 +413,16 @@ export function ContactsClient({
           {bulkLeft.spam > 0 && (
             <button onClick={handleCloseSpam} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
               Close {bulkLeft.spam} spam
+            </button>
+          )}
+          {bulkLeft.followers + bulkLeft.spam > 0 && (
+            <button onClick={handleDeleteFlagged} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
+              Delete {bulkLeft.followers + bulkLeft.spam} follower and spam
+            </button>
+          )}
+          {bulkLeft.done > 0 && (
+            <button onClick={handleDeleteDone} disabled={loading} style={{ ...BTN, cursor: loading ? 'wait' : 'pointer' }}>
+              Delete {bulkLeft.done} resolved and closed
             </button>
           )}
         </div>

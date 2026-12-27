@@ -50,6 +50,7 @@ export function TopBar({ theme, displayName, avatarUrl, isAdmin }: Props) {
     <>
     {syncing && <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>}
     <div
+      className="topbar"
       style={{
         display: 'flex',
         alignItems: 'center',

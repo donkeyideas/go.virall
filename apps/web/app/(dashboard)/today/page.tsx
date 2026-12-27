@@ -8,6 +8,7 @@ import {
   type UserState,
 } from '@govirall/core';
 import { TodayClient } from './today-client';
+import { loadActivity, daysSince, dailyFollowerTotals } from '@/lib/activity';
 
 export default async function TodayPage() {
   const supabase = await createServerClient();
@@ -29,8 +30,10 @@ export default async function TodayPage() {
       admin.from('media_kits').select('id').eq('user_id', userId).single(),
       admin.from('smo_scores').select('score, factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization').eq('user_id', userId).order('computed_at', { ascending: false }).limit(1).single(),
       // Latest 30 (it used to load the oldest 30), put back in time order below.
-      admin.from('audience_snapshots').select('follower_count, engagement_rate, captured_at').eq('user_id', userId).order('captured_at', { ascending: false }).limit(30),
-      admin.from('chat_messages').select('role, content, created_at').eq('user_id', userId).order('created_at', { ascending: true }).limit(50),
+      // 30 days of snapshots for every account, combined per day below.
+      admin.from('audience_snapshots').select('platform_account_id, follower_count, engagement_rate, captured_at').eq('user_id', userId).gte('captured_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('captured_at', { ascending: false }).limit(3000),
+      // Only today's conversation: older replies quoted numbers that are no longer true.
+      admin.from('chat_messages').select('role, content, created_at').eq('user_id', userId).gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString()).order('created_at', { ascending: true }).limit(50),
     ]);
 
   const profile = profileRes.data;
@@ -44,7 +47,6 @@ export default async function TodayPage() {
   // Compute pulse metrics
   const connectedPlatforms = platforms.filter((p) => p.sync_status === 'healthy');
   const totalFollowers = connectedPlatforms.reduce((sum, p) => sum + (p.follower_count ?? 0), 0);
-  const totalFollowing = connectedPlatforms.reduce((sum, p) => sum + (p.following_count ?? 0), 0);
   const totalPlatformPosts = connectedPlatforms.reduce((sum, p) => sum + (p.post_count ?? 0), 0);
   const activeDealValue = deals
     .filter((d) => !['done', 'lost'].includes(d.stage))
@@ -53,17 +55,21 @@ export default async function TodayPage() {
     .filter((d) => d.stage === 'done' || d.stage === 'paid')
     .reduce((sum, d) => sum + (d.amount_cents ?? d.value ?? 0), 0);
 
-  // Days since last post
-  const publishedPosts = posts.filter((p) => p.published_at);
-  const lastPublished = publishedPosts[0]?.published_at;
-  const daysSinceLastPost = lastPublished
-    ? Math.floor((Date.now() - new Date(lastPublished).getTime()) / 86400000)
-    : null;
+  // What they actually posted: synced posts from their accounts plus posts made here.
+  const activity = await loadActivity(admin, userId, { limit: 100 });
+  const daysSinceLastPost = daysSince(activity[0]?.published_at);
 
-  // Engagement rate (follower/following ratio as proxy when no real engagement data)
-  const engagementRate = totalFollowers > 0 && totalFollowing > 0
-    ? Math.round((totalFollowers / totalFollowing) * 100) / 100
-    : 0;
+  // Engagement: latest stored rate per connected account (a percent), averaged.
+  const healthyIds = new Set(connectedPlatforms.map((p) => p.id));
+  const latestRate = new Map<string, number>();
+  for (const s of snapshotsRes.data ?? []) {
+    const id = s.platform_account_id as string;
+    if (!healthyIds.has(id) || latestRate.has(id)) continue;
+    const r = Number(s.engagement_rate);
+    if (r > 0) latestRate.set(id, r);
+  }
+  const rates = [...latestRate.values()];
+  const engagementRate = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 10) / 10 : 0;
 
   // Build user state for opinionation engine
   const userState: UserState = {
@@ -99,8 +105,9 @@ export default async function TodayPage() {
       ]
     : null;
 
-  // Next scheduled post
-  const hasNextPost = posts.some((p) => p.status === 'scheduled');
+  // A scheduled post whose time passed more than a day ago isn't upcoming (one from April showed as scheduled).
+  const notStale = (p: { scheduled_at: string | null }) => !p.scheduled_at || Date.parse(p.scheduled_at) > Date.now() - 86400_000;
+  const hasNextPost = posts.some((p) => p.status === 'scheduled' && notStale(p));
 
   // Platform share percentages
   const platformsWithShare = connectedPlatforms.map((p) => ({
@@ -111,13 +118,14 @@ export default async function TodayPage() {
     share: totalFollowers > 0 ? Math.round(((p.follower_count ?? 0) / totalFollowers) * 100) : 0,
   }));
 
-  // Top content: published posts sorted by total engagement
-  const topPosts = publishedPosts
+  // Top content: last 30 days of real posts, by engagement
+  const topPosts = activity
+    .filter((p) => Date.now() - Date.parse(p.published_at) < 30 * 86400_000)
     .map((p) => ({
       id: p.id,
-      hook: p.hook ?? p.caption?.slice(0, 60) ?? 'Untitled',
+      hook: p.caption?.slice(0, 60) || 'Untitled',
       platform: p.platform,
-      format: p.format,
+      format: 'post',
       views: p.views ?? 0,
       likes: p.likes ?? 0,
       comments: p.comments ?? 0,
@@ -131,7 +139,7 @@ export default async function TodayPage() {
 
   // Scheduled posts for the content card
   const scheduledPosts = posts
-    .filter((p) => p.status === 'scheduled' && p.hook)
+    .filter((p) => p.status === 'scheduled' && p.hook && notStale(p))
     .map((p) => ({
       id: p.id,
       hook: p.hook ?? p.caption?.slice(0, 60) ?? 'Untitled',
@@ -147,15 +155,25 @@ export default async function TodayPage() {
     text: m.content,
   }));
 
-  // Growth chart data from audience snapshots
-  const snapshots = [...(snapshotsRes.data ?? [])].reverse();
-  const growthData = snapshots.map((s) => ({
-    date: s.captured_at,
-    followers: s.follower_count ?? 0,
-    // Stored as a percent (calcEngagement returns 4.25 for 4.25%), so no rescaling.
-    engagement: Math.round((Number(s.engagement_rate) || 0) * 100) / 100,
-    revenue: 0, // revenue doesn't come from snapshots
-  }));
+  // Growth chart: total followers per day across connected accounts (it used to plot
+  // the last 30 raw snapshots, mixing accounts, so a 376-follower total drew on a 0-20 axis).
+  const snaps = (snapshotsRes.data ?? []) as { platform_account_id: string | null; follower_count: number | null; engagement_rate: number | null; captured_at: string }[];
+  const engByDay = new Map<string, number[]>();
+  for (const s of snaps) {
+    if (!healthyIds.has(s.platform_account_id ?? '')) continue;
+    const r = Number(s.engagement_rate);
+    if (r > 0) { const d = s.captured_at.slice(0, 10); engByDay.set(d, [...(engByDay.get(d) ?? []), r]); }
+  }
+  const growthData = dailyFollowerTotals(snaps, healthyIds).map((d) => {
+    const e = engByDay.get(d.date);
+    return {
+      date: `${d.date}T12:00:00Z`,
+      followers: d.followers,
+      // Stored as a percent (4.25 means 4.25%).
+      engagement: e ? Math.round((e.reduce((a, b) => a + b, 0) / e.length) * 100) / 100 : 0,
+      revenue: 0,
+    };
+  });
 
   return (
     <TodayClient

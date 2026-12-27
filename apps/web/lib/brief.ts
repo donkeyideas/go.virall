@@ -101,13 +101,17 @@ function fallbackIdea(mission: string | null, seed: number) {
   return { ...list[seed % list.length], source: 'fallback' as const };
 }
 
-async function aiIdea(opts: { mission: string | null; niche: string | null; platform: string | null; topCaption: string | null; recentCaptions: string[] }) {
+async function aiIdea(opts: { mission: string | null; niche: string | null; platform: string | null; topCaption: string | null; recentCaptions: string[]; totalPosts: number; daysQuiet: number | null }) {
   const prompt = `You are a social media strategist. Give ONE post idea for today for a creator.
 Platform: ${opts.platform ?? 'instagram'}
 Goal: ${opts.mission ?? 'grow audience'}
 Niche: ${opts.niche ?? 'unknown (infer from captions)'}
 Their best recent post caption: ${opts.topCaption ? JSON.stringify(opts.topCaption.slice(0, 300)) : 'none yet'}
 Other recent captions: ${JSON.stringify(opts.recentCaptions.map((c) => c.slice(0, 120)).slice(0, 5))}
+Posts on their accounts in total: ${opts.totalPosts}
+Days since their last post: ${opts.daysQuiet ?? 'unknown'}
+
+Never say they have no posts or are just starting unless total posts is 0. If captions are missing it only means we couldn't read them.
 
 Build on what is already working for them. Be specific to their content, not generic.
 Reply as JSON only: {"title": "3-5 words", "hook": "the first line of the post, under 90 characters", "why": "one sentence on why this fits them, under 140 characters"}`;
@@ -137,7 +141,7 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
 
   const { data: accts } = await admin
     .from('platform_accounts')
-    .select('id, platform, platform_username, follower_count, last_synced_at')
+    .select('id, platform, platform_username, follower_count, post_count, last_synced_at')
     .eq('user_id', userId)
     .neq('sync_status', 'disconnected')
     .is('disconnected_at', null)
@@ -262,6 +266,8 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
         platform: bestPost?.a.platform ?? primary?.platform ?? null,
         topCaption: bestPost?.caption ?? null,
         recentCaptions,
+        totalPosts: (accts ?? []).reduce((s: number, a: { post_count?: number | null }) => s + (a.post_count ?? 0), 0),
+        daysQuiet: accounts.reduce<number | null>((m, a) => (a.daysQuiet != null && (m == null || a.daysQuiet < m) ? a.daysQuiet : m), null),
       }).catch(() => null);
     }
     if (!idea) idea = fallbackIdea(user?.mission ?? null, Number(today.replace(/-/g, '')));

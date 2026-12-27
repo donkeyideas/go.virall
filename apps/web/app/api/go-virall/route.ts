@@ -1,5 +1,6 @@
 import { handleRoute } from '../_lib/handler';
 import { createAdminClient } from '@govirall/db/admin';
+import { loadActivity, dailyFollowerTotals } from '@/lib/activity';
 
 /* ── Types ── */
 type Post = {
@@ -70,9 +71,8 @@ function computeGrowthVelocity(snapshots: AudienceSnap[], platforms: Platform[])
   const totalFollowers = connected.reduce((s, p) => s + (p.follower_count ?? 0), 0);
   if (snapshots.length < 2) return { score: totalFollowers > 0 ? 3 : 0, explanation: 'Not enough snapshots.', growthRate: 0 };
   const sorted = [...snapshots].sort((a, b) => new Date(a.captured_at).getTime() - new Date(b.captured_at).getTime());
-  const byDay = new Map<string, number>();
-  for (const s of sorted) { const day = s.captured_at.slice(0, 10); byDay.set(day, (byDay.get(day) ?? 0) + s.follower_count); }
-  const dailyTotals = Array.from(byDay.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([, count]) => count);
+  // Carry each account's last count forward (raw per-day sums showed "declined 100%").
+  const dailyTotals = dailyFollowerTotals(sorted, new Set(connected.map((p) => p.id))).map((d) => d.followers);
   if (dailyTotals.length < 2) return { score: 3, explanation: 'Need more daily snapshots.', growthRate: 0 };
   const latest = dailyTotals[dailyTotals.length - 1];
   const weekAgo = dailyTotals[Math.max(0, dailyTotals.length - 8)];
@@ -248,13 +248,15 @@ export const GET = handleRoute(async ({ userId, req }) => {
   }
 
   let platformsQ = admin.from('platform_accounts_safe').select('id, platform, follower_count, following_count, post_count, sync_status').eq('user_id', userId);
-  let postsQ = admin.from('posts').select('id, views, likes, comments, shares, saves, reach, published_at, platform, format').eq('user_id', userId).not('published_at', 'is', null).order('published_at', { ascending: false }).limit(100);
-  let audienceQ = admin.from('audience_snapshots').select('platform_account_id, follower_count, engagement_rate, captured_at').eq('user_id', userId).order('captured_at', { ascending: false }).limit(60);
+  let audienceQ = admin.from('audience_snapshots').select('platform_account_id, follower_count, engagement_rate, captured_at').eq('user_id', userId).gte('captured_at', new Date(Date.now() - 30 * 86400_000).toISOString()).order('captured_at', { ascending: false }).limit(3000);
 
   if (accountPlatform) {
     platformsQ = platformsQ.eq('platform', accountPlatform);
-    postsQ = postsQ.eq('platform', accountPlatform);
   }
+  // Real posts: synced from their accounts plus ones published here.
+  const postsQ = loadActivity(admin, userId, { limit: 100, accountIds: platformAccountId ? [platformAccountId] : undefined }).then((rows) => ({
+    data: rows.map((p) => ({ id: p.id, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves, reach: null, published_at: p.published_at, platform: p.platform, format: null })),
+  }));
   if (platformAccountId) {
     audienceQ = audienceQ.eq('platform_account_id', platformAccountId);
   }

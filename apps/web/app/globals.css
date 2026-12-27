@@ -193,6 +193,8 @@ div > iframe[title="Stripe"] {
   [data-theme="neon-editorial"] aside {
     display: none !important;
   }
+  /* Room for the fixed menu button so it doesn't sit on the search box */
+  .topbar { padding-left: 68px !important; }
   /* Override sidebar grid to single column */
   [data-theme="glassmorphic"] .min-h-screen,
   [data-theme="neon-editorial"] .min-h-screen {

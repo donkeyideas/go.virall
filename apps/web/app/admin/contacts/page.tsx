@@ -29,7 +29,7 @@ export default async function AdminContactsPage() {
       .eq('priority', 'urgent'),
   ]);
 
-  const bulk = await bulkCounts().catch(() => ({ followers: 0, spam: 0 }));
+  const bulk = await bulkCounts().catch(() => ({ followers: 0, spam: 0, done: 0 }));
 
   return (
     <ContactsClient

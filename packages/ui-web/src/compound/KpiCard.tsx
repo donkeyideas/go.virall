@@ -106,13 +106,13 @@ function GlassKpi({
             background:
               changeDirection === 'up'
                 ? 'rgba(138,255,193,.15)'
-                : 'rgba(255,113,168,.15)',
+                : changeDirection === 'down' ? 'rgba(255,113,168,.15)' : 'rgba(255,255,255,.06)',
             color:
-              changeDirection === 'up' ? 'var(--mint)' : 'var(--rose)',
-            border: `1px solid ${changeDirection === 'up' ? 'rgba(138,255,193,.3)' : 'rgba(255,113,168,.3)'}`,
+              changeDirection === 'up' ? 'var(--mint)' : changeDirection === 'down' ? 'var(--rose)' : 'var(--muted)',
+            border: `1px solid ${changeDirection === 'up' ? 'rgba(138,255,193,.3)' : changeDirection === 'down' ? 'rgba(255,113,168,.3)' : 'rgba(255,255,255,.12)'}`,
           }}
         >
-          {changeDirection === 'up' ? 'UP' : 'DN'} {change}
+          {changeDirection === 'up' ? 'UP ' : changeDirection === 'down' ? 'DN ' : ''}{change}
         </span>
       )}
     </div>
@@ -220,7 +220,7 @@ function EditorialKpi({
             color: chgColorMap[v],
           }}
         >
-          {changeDirection === 'up' ? 'UP' : changeDirection === 'down' ? 'DN' : '--'} {change}
+          {changeDirection === 'up' ? 'UP ' : changeDirection === 'down' ? 'DN ' : ''}{change}
         </span>
       )}
       {/* Sparkline */}
@@ -302,7 +302,7 @@ function NeumorphicKpi({
             color: changeDirection === 'up' ? 'var(--color-good, #22c55e)' : 'var(--color-bad, #ef4444)',
           }}
         >
-          {changeDirection === 'up' ? 'UP' : 'DN'} {change}
+          {changeDirection === 'up' ? 'UP ' : changeDirection === 'down' ? 'DN ' : ''}{change}
         </span>
       )}
     </div>

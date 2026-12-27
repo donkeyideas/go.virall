@@ -2,6 +2,7 @@ import { createAdminClient } from '@govirall/db/admin';
 import { createServerClient } from '@govirall/db/server';
 import { redirect } from 'next/navigation';
 import { GoVirallClient } from './go-virall-client';
+import { loadActivity, dailyFollowerTotals } from '@/lib/activity';
 
 /* ── Types ── */
 type Post = {
@@ -131,16 +132,9 @@ function computeGrowthVelocity(snapshots: AudienceSnap[], platforms: Platform[])
     return { score: 0, explanation: 'Connect platforms to start tracking growth.', growthRate: 0 };
   }
 
-  // Aggregate by day
-  const sorted = [...snapshots].sort((a, b) => new Date(a.captured_at).getTime() - new Date(b.captured_at).getTime());
-  const byDay = new Map<string, number>();
-  for (const s of sorted) {
-    const day = s.captured_at.slice(0, 10);
-    byDay.set(day, (byDay.get(day) ?? 0) + s.follower_count);
-  }
-  const dailyTotals = Array.from(byDay.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([, count]) => count);
+  // Total per day across connected accounts, carrying each account's last count forward
+  // (summing raw snapshots per day showed "declined 100%" on days only small accounts synced).
+  const dailyTotals = dailyFollowerTotals(snapshots, new Set(connected.map((p) => p.id))).map((d) => d.followers);
 
   if (dailyTotals.length < 2) {
     return { score: 3, explanation: 'Need at least 2 days of snapshot data.', growthRate: 0 };
@@ -375,13 +369,8 @@ export default async function GoVirallPage({ searchParams }: { searchParams: Pro
       .from('platform_accounts_safe')
       .select('id, platform, platform_username, follower_count, following_count, post_count, sync_status')
       .eq('user_id', user.id),
-    admin
-      .from('posts')
-      .select('id, views, likes, comments, shares, saves, reach, published_at, platform, format')
-      .eq('user_id', user.id)
-      .not('published_at', 'is', null)
-      .order('published_at', { ascending: false })
-      .limit(100),
+    // Real posts: synced from their accounts plus ones published here.
+    loadActivity(admin, user.id, { limit: 100 }),
     admin
       .from('viral_scores')
       .select('score, confidence, created_at')
@@ -392,8 +381,9 @@ export default async function GoVirallPage({ searchParams }: { searchParams: Pro
       .from('audience_snapshots')
       .select('platform_account_id, follower_count, engagement_rate, captured_at')
       .eq('user_id', user.id)
+      .gte('captured_at', new Date(Date.now() - 30 * 86400_000).toISOString())
       .order('captured_at', { ascending: false })
-      .limit(60),
+      .limit(3000),
     admin
       .from('smo_scores')
       .select('score, computed_at')
@@ -404,7 +394,7 @@ export default async function GoVirallPage({ searchParams }: { searchParams: Pro
 
   const theme = profileRes.data?.theme ?? 'glassmorphic';
   const allPlatforms = (platformsRes.data ?? []) as Platform[];
-  const allPosts = (postsRes.data ?? []) as Post[];
+  const allPosts: Post[] = postsRes.map((p) => ({ id: p.id, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves, reach: null, published_at: p.published_at, platform: p.platform, format: null }));
   const viralScores = (viralScoresRes.data ?? []) as ViralScore[];
   const allSnapshots = (audienceRes.data ?? []) as AudienceSnap[];
   const smoHistory = (smoHistoryRes.data ?? []) as SmoHistory[];

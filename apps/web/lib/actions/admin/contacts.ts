@@ -82,7 +82,33 @@ export async function bulkCounts() {
   const rows = await openTickets(admin);
   const spam = rows.filter((t) => looksLikeSpam(t.from_name, t.body));
   const followers = rows.filter((t) => !spam.includes(t) && wantsFollowers(t.body));
-  return { followers: followers.length, spam: spam.length };
+  const { count: done } = await admin
+    .from('contact_tickets')
+    .select('id', { count: 'exact', head: true })
+    .in('status', ['resolved', 'closed']);
+  return { followers: followers.length, spam: spam.length, done: done ?? 0 };
+}
+
+/** Permanently delete every resolved or closed ticket. */
+export async function deleteDoneTickets() {
+  const { user, admin } = await requireAdmin();
+  const { data, error } = await admin.from('contact_tickets').delete().in('status', ['resolved', 'closed']).select('id');
+  if (error) return { error: error.message };
+  await writeAuditLog(admin, user.id, 'delete_done_tickets', 'contact_ticket', undefined, { deleted: data?.length ?? 0 });
+  return { success: true, deleted: data?.length ?? 0 };
+}
+
+/** Permanently delete open tickets that ask for followers or are bot spam, without replying. */
+export async function deleteFlaggedTickets() {
+  const { user, admin } = await requireAdmin();
+  const rows = await openTickets(admin);
+  const ids = rows.filter((t) => looksLikeSpam(t.from_name, t.body) || wantsFollowers(t.body)).map((t) => t.id);
+  if (ids.length) {
+    const { error } = await admin.from('contact_tickets').delete().in('id', ids);
+    if (error) return { error: error.message };
+  }
+  await writeAuditLog(admin, user.id, 'delete_flagged_tickets', 'contact_ticket', undefined, { deleted: ids.length });
+  return { success: true, deleted: ids.length };
 }
 
 /** Reply to every open "get me followers" ticket. Each person gets one email. */
