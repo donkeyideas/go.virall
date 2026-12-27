@@ -164,6 +164,7 @@ function EditorialGauge({
 
   return (
     <div
+      className="gv-ink-card"
       style={{
         border: '1.5px solid var(--ink)',
         borderRadius: 20,

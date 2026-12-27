@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useTokens, isGlass, isEditorial } from '@/lib/theme';
 import { ThemedCard } from '@/components/ui/ThemedCard';
 import { IconLightbulb, IconEdit, IconFilm, IconUser, IconChevronRight } from '@/components/icons/Icons';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 const TOOLS = [
   {
@@ -33,6 +34,7 @@ const TOOLS = [
 ];
 
 export default function StudioScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -47,7 +49,7 @@ export default function StudioScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}>
+      <ScrollView {...tabScroll} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}>
         {/* Page title */}
         <View style={{ paddingLeft: 56, paddingTop: 14, paddingBottom: 16 }}>
           <Text
@@ -135,6 +137,7 @@ export default function StudioScreen() {
             </Pressable>
           ))}
         </View>
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );

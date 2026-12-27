@@ -1,3 +1,4 @@
+import { getAppearance } from '@/lib/appearance';
 import { createServerClient } from '@govirall/db/server';
 import { createAdminClient } from '@govirall/db/admin';
 import { SettingsClient } from './settings-client';
@@ -48,7 +49,8 @@ export default async function SettingsPage() {
     .select('theme')
     .eq('id', userId)
     .single();
-  const theme = profile?.theme ?? themeRow?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial';
+  const appearance = await getAppearance(admin, userId, profile?.theme ?? themeRow?.theme);
 
   const plans = await getPublicPlans();
   const upgradePlan = plans.find((p) => p.tier === 'creator') ?? plans[1];
@@ -60,6 +62,7 @@ export default async function SettingsPage() {
       platforms={platforms}
       subscription={subscription}
       theme={theme}
+      appearance={appearance}
       upgradePlan={upgradePlan ? { name: upgradePlan.name, price: upgradePlan.priceMonthly, priceYearly: upgradePlan.stripePriceYearly && upgradePlan.priceYearly > 0 ? upgradePlan.priceYearly : null, features: upgradePlan.features, tier: upgradePlan.tier, trialDays: checkout?.trialDays ?? 0 } : undefined}
     />
   );

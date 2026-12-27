@@ -26,3 +26,5 @@ export { WinCard } from './compound/WinCard';
 export { QuickActions } from './compound/QuickActions';
 export { NotificationBell } from './compound/NotificationPanel';
 export { MobileDrawer } from './compound/MobileDrawer';
+export { ModeSwitch } from './compound/ModeSwitch';
+export { NAV_ITEMS, isActive, applyModeNow, type AppearanceMode } from './compound/nav';

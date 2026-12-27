@@ -144,3 +144,17 @@ export async function exportData() {
     },
   };
 }
+
+/** Light / Dark / System. Before migration 028 runs, light and dark are kept via the old theme column. */
+export async function setAppearance(mode: 'light' | 'dark' | 'system') {
+  if (!['light', 'dark', 'system'].includes(mode)) return { error: 'Bad mode' };
+  const supabase = await createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+  const admin = createAdminClient();
+  const { error } = await admin.from('users').update({ appearance: mode }).eq('id', user.id);
+  if (error && mode !== 'system') {
+    await admin.from('users').update({ theme: mode === 'dark' ? 'glassmorphic' : 'neon-editorial' }).eq('id', user.id);
+  }
+  return { success: true };
+}

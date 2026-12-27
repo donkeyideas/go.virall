@@ -25,8 +25,32 @@ function isPublicRoute(pathname: string) {
   );
 }
 
+// Dec 2026 redesign: twelve menu items became four. Old links (emails, push,
+// bookmarks) land on the new page, keeping their query (?hook=, ?post=, ...).
+const MOVED: Record<string, { to: string; set?: Record<string, string> }> = {
+  '/brief': { to: '/today' },
+  '/go-virall': { to: '/growth', set: { tab: 'momentum' } },
+  '/smo-score': { to: '/growth', set: { tab: 'score' } },
+  '/audience': { to: '/growth', set: { tab: 'audience' } },
+  '/compose': { to: '/create', set: { mode: 'schedule' } },
+  '/studio': { to: '/create' },
+  '/studio/ideas': { to: '/create', set: { mode: 'idea' } },
+  '/studio/captions': { to: '/create', set: { mode: 'caption' } },
+  '/studio/scripts': { to: '/create', set: { mode: 'script' } },
+  '/studio/bio': { to: '/create', set: { mode: 'bio' } },
+  '/revenue': { to: '/money' },
+};
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const moved = MOVED[pathname.replace(/\/$/, '')];
+  if (moved) {
+    const url = request.nextUrl.clone();
+    url.pathname = moved.to;
+    for (const [k, v] of Object.entries(moved.set ?? {})) url.searchParams.set(k, v);
+    return NextResponse.redirect(url);
+  }
 
   // Skip static assets and API routes
   if (

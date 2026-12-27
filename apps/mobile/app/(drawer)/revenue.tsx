@@ -19,6 +19,7 @@ import { ThemedCard } from '@/components/ui/ThemedCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Button } from '@/components/ui/Button';
 import { Kicker } from '@/components/ui/Kicker';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // ── Types ─────────────────────────────────────────────────────────────
 type DealStage = 'lead' | 'outreach' | 'negotiation' | 'contract' | 'production' | 'review' | 'live' | 'done' | 'lost';
@@ -135,6 +136,7 @@ const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
 
 // ── Main Component ────────────────────────────────────────────────────
 export default function RevenueScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -284,7 +286,7 @@ export default function RevenueScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accentColor} />}
       >
@@ -351,6 +353,7 @@ export default function RevenueScreen() {
             />
           )}
         </View>
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
 
       {/* Create Deal Modal */}

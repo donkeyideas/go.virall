@@ -11,6 +11,7 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type ActivityPost = {
   id: string;
   platform: string;
+  accountId: string | null;
   caption: string | null;
   published_at: string;
   views: number | null;
@@ -41,11 +42,11 @@ export async function loadActivity(admin: Admin, userId: string, opts: { limit?:
 
   const [a, b] = await Promise.all([synced, own]);
   const out: ActivityPost[] = [];
-  for (const p of (a.error ? [] : a.data ?? []) as { id: string; platform: string; caption: string | null; posted_at: string; likes: number | null; comments: number | null }[]) {
-    out.push({ id: p.id, platform: p.platform, caption: p.caption, published_at: p.posted_at, views: null, likes: p.likes ?? 0, comments: p.comments ?? 0, shares: 0, saves: 0 });
+  for (const p of (a.error ? [] : a.data ?? []) as { id: string; platform: string; caption: string | null; posted_at: string; likes: number | null; comments: number | null; platform_account_id: string | null }[]) {
+    out.push({ id: p.id, platform: p.platform, accountId: p.platform_account_id, caption: p.caption, published_at: p.posted_at, views: null, likes: p.likes ?? 0, comments: p.comments ?? 0, shares: 0, saves: 0 });
   }
-  for (const p of (b.data ?? []) as { id: string; platform: string; caption: string | null; published_at: string; views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null }[]) {
-    out.push({ id: p.id, platform: p.platform, caption: p.caption, published_at: p.published_at, views: p.views, likes: p.likes ?? 0, comments: p.comments ?? 0, shares: p.shares ?? 0, saves: p.saves ?? 0 });
+  for (const p of (b.data ?? []) as { id: string; platform: string; caption: string | null; published_at: string; views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null; platform_account_id: string | null }[]) {
+    out.push({ id: p.id, platform: p.platform, accountId: p.platform_account_id, caption: p.caption, published_at: p.published_at, views: p.views, likes: p.likes ?? 0, comments: p.comments ?? 0, shares: p.shares ?? 0, saves: p.saves ?? 0 });
   }
   return out.sort((x, y) => Date.parse(y.published_at) - Date.parse(x.published_at)).slice(0, limit);
 }

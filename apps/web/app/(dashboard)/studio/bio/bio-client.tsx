@@ -218,7 +218,7 @@ export function BioClient({ theme, platforms }: Props) {
               gap: 6,
               ...(selectedPlatform === p.id
                 ? isEditorial
-                  ? { background: 'var(--ink)', color: '#fff' }
+                  ? { background: 'var(--ink)', color: 'var(--paper)' }
                   : isNeumorphic
                   ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                   : { background: 'var(--color-primary)', color: '#fff' }
@@ -379,7 +379,7 @@ export function BioClient({ theme, platforms }: Props) {
                     <span style={{
                       padding: '3px 12px', fontSize: 11, fontWeight: 600, borderRadius: 999, letterSpacing: '.05em',
                       ...(isEditorial
-                        ? { background: 'var(--ink)', color: '#fff' }
+                        ? { background: 'var(--ink)', color: 'var(--paper)' }
                         : isNeumorphic
                         ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--out-sm)', color: 'var(--fg)' }
                         : { background: 'rgba(16,185,129,.12)', color: '#10b981' }),

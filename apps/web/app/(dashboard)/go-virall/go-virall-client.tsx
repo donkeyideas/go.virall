@@ -278,7 +278,7 @@ export function GoVirallClient({ theme, overall, status, signals, trendData, act
                       display: 'grid',
                       placeItems: 'center',
                       ...(isEditorial
-                        ? { background: 'var(--ink)', color: '#fff' }
+                        ? { background: 'var(--ink)', color: 'var(--paper)' }
                         : isNeumorphic
                           ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--in-sm)', color: 'var(--color-primary)' }
                           : { background: 'rgba(139,92,246,.12)', color: 'var(--color-primary, #8b5cf6)' }),

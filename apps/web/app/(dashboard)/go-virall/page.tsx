@@ -392,7 +392,7 @@ export default async function GoVirallPage({ searchParams }: { searchParams: Pro
       .limit(30),
   ]);
 
-  const theme = profileRes.data?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
   const allPlatforms = (platformsRes.data ?? []) as Platform[];
   const allPosts: Post[] = postsRes.map((p) => ({ id: p.id, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves, reach: null, published_at: p.published_at, platform: p.platform, format: null }));
   const viralScores = (viralScoresRes.data ?? []) as ViralScore[];

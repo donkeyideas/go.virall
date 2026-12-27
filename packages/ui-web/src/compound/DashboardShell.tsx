@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { Masthead } from './Masthead';
 import { TopBar } from './TopBar';
 import { MobileDrawer } from './MobileDrawer';
+import type { AppearanceMode } from './nav';
 
 type Props = {
   theme: string;
@@ -15,9 +16,12 @@ type Props = {
   isAdmin?: boolean;
   /** Set for free users; null hides the upgrade card. */
   upgrade?: { price: string } | null;
+  appearance?: AppearanceMode;
+  /** Server action that saves the choice. */
+  onAppearance?: (mode: AppearanceMode) => Promise<unknown>;
 };
 
-export function DashboardShell({ theme, children, displayName, avatarUrl, handle, isAdmin, upgrade }: Props) {
+export function DashboardShell({ theme, children, displayName, avatarUrl, handle, isAdmin, upgrade, appearance, onAppearance }: Props) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
@@ -35,8 +39,8 @@ export function DashboardShell({ theme, children, displayName, avatarUrl, handle
 
   // Glassmorphic or neon-editorial: sidebar layout
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'var(--sidebar-width) 1fr', minHeight: '100vh' }}>
-      <Sidebar theme={theme} upgrade={upgrade} />
+    <div className="dash-shell" style={{ display: 'grid', gridTemplateColumns: 'var(--sidebar-width) 1fr', minHeight: '100vh' }}>
+      <Sidebar theme={theme} upgrade={upgrade} appearance={appearance} onAppearance={onAppearance} displayName={displayName} avatarUrl={avatarUrl} />
       <main style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <TopBar theme={theme} displayName={displayName} avatarUrl={avatarUrl} isAdmin={isAdmin} />
         {/* The ticker showed four hardcoded dashes to everyone; off until it has real values. */}
@@ -44,7 +48,7 @@ export function DashboardShell({ theme, children, displayName, avatarUrl, handle
           {children}
         </div>
       </main>
-      <MobileDrawer theme={theme} />
+      <MobileDrawer theme={theme} appearance={appearance} onAppearance={onAppearance} />
     </div>
   );
 }

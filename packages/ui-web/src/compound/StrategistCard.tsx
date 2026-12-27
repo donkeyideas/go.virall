@@ -79,6 +79,7 @@ export function StrategistCard({ messages: initialMessages, quickActions, theme 
 
   return (
     <div
+      className={isEditorial ? 'gv-lime-card' : undefined}
       style={{
         padding: 24,
         display: 'flex',

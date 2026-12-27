@@ -226,7 +226,7 @@ export function ScriptsClient({ theme, platforms }: Props) {
               transition: 'all .2s',
               ...(selectedPlatform === p.id
                 ? isEditorial
-                  ? { background: 'var(--ink)', color: '#fff' }
+                  ? { background: 'var(--ink)', color: 'var(--paper)' }
                   : isNeumorphic
                   ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                   : { background: 'var(--color-primary)', color: '#fff' }
@@ -371,7 +371,7 @@ export function ScriptsClient({ theme, platforms }: Props) {
                       width: 32, height: 32, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontSize: 14, fontWeight: 700, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums',
                       ...(isEditorial
-                        ? { background: 'var(--ink)', color: '#fff' }
+                        ? { background: 'var(--ink)', color: 'var(--paper)' }
                         : isNeumorphic
                         ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--in-sm)', color: 'var(--fg)' }
                         : { background: 'rgba(245,158,11,.15)', color: '#f59e0b' }),
@@ -392,7 +392,7 @@ export function ScriptsClient({ theme, platforms }: Props) {
                       <span style={{
                         padding: '4px 12px', fontSize: 11, fontWeight: 700, borderRadius: 999, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums',
                         ...(isEditorial
-                          ? { background: 'var(--ink)', color: '#fff' }
+                          ? { background: 'var(--ink)', color: 'var(--paper)' }
                           : isNeumorphic
                           ? { background: 'var(--surface, var(--bg))', boxShadow: 'var(--out-sm)', color: 'var(--fg)' }
                           : { background: 'rgba(245,158,11,.15)', color: '#f59e0b' }),

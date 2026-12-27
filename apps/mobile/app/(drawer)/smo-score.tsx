@@ -10,6 +10,7 @@ import { ThemedCard } from '@/components/ui/ThemedCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AccountPicker } from '@/components/ui/AccountPicker';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Factor {
@@ -50,6 +51,7 @@ function getColor(v: number, t: ReturnType<typeof useTokens>): string {
 
 // ── Main Screen ──────────────────────────────────────────────────────────
 export default function SmoScoreScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -127,7 +129,7 @@ export default function SmoScoreScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accentColor} />}
       >
@@ -371,6 +373,7 @@ export default function SmoScoreScreen() {
             </ThemedCard>
           </>
         )}
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );

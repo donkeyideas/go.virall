@@ -37,7 +37,7 @@ export async function fetchStudioData(): Promise<StudioData> {
   ]);
 
   return {
-    theme: userRes.data?.theme ?? 'glassmorphic',
+    theme: 'neon-editorial',
     mission: userRes.data?.mission ?? null,
     platforms: platformsRes.data ?? [],
   };

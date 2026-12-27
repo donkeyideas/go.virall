@@ -30,7 +30,7 @@ export default async function RevenuePage() {
       .order('created_at', { ascending: false }),
   ]);
 
-  const theme = profileRes.data?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
   const deals = dealsRes.data ?? [];
   const invoices = invoicesRes.data ?? [];
 

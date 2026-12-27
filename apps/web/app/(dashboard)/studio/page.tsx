@@ -17,5 +17,6 @@ export default async function StudioPage() {
     .eq('id', userId)
     .single();
 
-  return <StudioHub theme={data?.theme ?? 'glassmorphic'} />;
+  void data;
+  return <StudioHub theme="neon-editorial" />;
 }

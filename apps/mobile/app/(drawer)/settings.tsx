@@ -32,7 +32,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ThemedCard } from '@/components/ui/ThemedCard';
 import { Button } from '@/components/ui/Button';
-import { IconMoon, IconSun } from '@/components/icons/Icons';
+import { IconMoon, IconSun, IconSettings } from '@/components/icons/Icons';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useAccount } from '@/lib/account-context';
 import { useIAPSubscription } from '@/lib/useIAPSubscription';
@@ -243,7 +243,7 @@ function BillingTab({ user }: { user: UserProfile | null }) {
 
 export default function SettingsScreen() {
   const t = useTokens();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, appearance, setAppearance } = useTheme();
   const { signOut } = useAuth();
   const { refreshAccounts } = useAccount();
   const insets = useSafeAreaInsets();
@@ -840,7 +840,8 @@ export default function SettingsScreen() {
 
     return (
       <View style={{ gap: 12 }}>
-        {THEME_OPTIONS.map((opt) => {
+        {/* One design now (Dec 2026); the style cards are hidden, not deleted. */}
+        {THEME_OPTIONS.filter(() => false).map((opt) => {
           const isActive = theme === opt.key || getStyle(theme) === getStyle(opt.key);
           return (
             <Pressable
@@ -924,18 +925,19 @@ export default function SettingsScreen() {
             marginBottom: 10,
             ...(isEditorial(t) ? { textTransform: 'uppercase' as const, letterSpacing: 0.8 } : {}),
           }}>
-            Mode
+            Appearance
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {([
-              { key: 'dark' as ColorMode, Icon: IconMoon, label: 'Dark' },
-              { key: 'light' as ColorMode, Icon: IconSun, label: 'Light' },
+              { key: 'light' as const, Icon: IconSun, label: 'Light' },
+              { key: 'dark' as const, Icon: IconMoon, label: 'Dark' },
+              { key: 'system' as const, Icon: IconSettings, label: 'System' },
             ]).map((opt) => {
-              const active = currentMode === opt.key;
+              const active = appearance === opt.key;
               return (
                 <Pressable
                   key={opt.key}
-                  onPress={() => setTheme(buildThemeName(currentStyle, opt.key))}
+                  onPress={() => setAppearance(opt.key)}
                   style={({ pressed }) => ({
                     flex: 1, flexDirection: 'row', paddingVertical: 12,
                     borderRadius: isEditorial(t) ? 2 : 12,

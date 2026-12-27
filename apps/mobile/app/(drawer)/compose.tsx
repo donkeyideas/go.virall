@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useAccount } from '@/lib/account-context';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // ── Types ───────────────────────────────────────────────────────────
 type PlatformKey = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x' | 'facebook' | 'twitch';
@@ -138,6 +139,7 @@ const PLAN_SLOTS: { id: 'tonight' | 'tomorrow-am' | 'tomorrow-pm'; label: () => 
 ];
 
 export default function ComposeScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -383,7 +385,7 @@ export default function ComposeScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: insets.top + 10,
@@ -622,6 +624,7 @@ export default function ComposeScreen() {
               </View>
             </View>
 
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -227,7 +227,7 @@ export function RevenueClient({
                     borderRadius: 20,
                     padding: '20px 22px',
                     background: i === 1 ? 'var(--lime, #c8ff00)' : i === 3 ? 'var(--hot, #ff5c3a)' : 'var(--paper)',
-                    ...(i === 3 ? { color: '#fff' } : {}),
+                    ...(i === 3 ? { color: '#fff' } : i === 1 ? { color: '#0b0b0b', '--ink': '#0b0b0b', '--fg': '#0b0b0b', '--muted': '#4a463e' } as React.CSSProperties : {}),
                   }
                 : isNeumorphic
                 ? { borderRadius: 24, background: 'var(--surface, var(--bg))', padding: '20px 22px', boxShadow: 'var(--out-md)' }

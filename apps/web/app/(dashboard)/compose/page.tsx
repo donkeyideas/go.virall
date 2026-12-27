@@ -33,7 +33,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       .eq('user_id', user!.id),
   ]);
 
-  const theme = profile?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
 
   let opened: typeof latestDraft = null;
   if (typeof post === 'string' && /^[0-9a-f-]{36}$/i.test(post)) {

@@ -157,6 +157,7 @@ function EditorialKpi({
 
   return (
     <div
+      className={v === 'lime' ? 'gv-lime-card' : v === 'dark' ? 'gv-ink-card' : undefined}
       style={{
         border: '1.5px solid var(--ink)',
         borderRadius: 18,

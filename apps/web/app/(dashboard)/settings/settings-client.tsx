@@ -1,5 +1,7 @@
 'use client';
 
+import { ModeSwitch } from '@govirall/ui-web';
+import { setAppearance } from '@/lib/actions/settings';
 import { useState, useEffect, useTransition } from 'react';
 import { Input, Badge, ThemedSelect } from '@govirall/ui-web';
 import { updateProfile, uploadAvatar, updateNotificationPrefs, deleteAccount, exportData } from '@/lib/actions/settings';
@@ -58,12 +60,14 @@ export function SettingsClient({
   platforms,
   subscription,
   theme: serverTheme,
+  appearance = 'system',
   upgradePlan,
 }: {
   profile: Profile;
   platforms: Platform[];
   subscription: Subscription;
   theme: string;
+  appearance?: 'light' | 'dark' | 'system';
   upgradePlan?: { name: string; price: number; priceYearly?: number | null; features: string[]; tier: string; trialDays?: number };
 }) {
   const router = useRouter();
@@ -105,9 +109,6 @@ export function SettingsClient({
       window.history.replaceState({}, '', url.pathname + url.hash);
       startTransition(() => router.refresh());
     }
-    // Sync with document theme set by DashboardShell
-    const docTheme = document.documentElement.getAttribute('data-theme');
-    if (docTheme && docTheme !== serverTheme) setActiveTheme(docTheme);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [serverTheme, router, startTransition]);
   const [saveMsg, setSaveMsg] = useState('');
@@ -547,7 +548,7 @@ export function SettingsClient({
                 transition: 'all .15s',
                 ...(activeTab === tab.id
                   ? isEditorial
-                    ? { background: 'var(--ink)', color: '#fff' }
+                    ? { background: 'var(--ink)', color: 'var(--paper)' }
                     : isNeumorphic
                     ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                     : { background: 'rgba(255,255,255,.08)', color: 'var(--fg)' }
@@ -719,47 +720,12 @@ export function SettingsClient({
                   />
                 </div>
 
-                {/* Theme switcher */}
+                {/* Appearance: one design, light or dark (the three themes were retired Dec 2026) */}
                 <div>
-                  <label style={labelStyle}>Theme</label>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                    {[
-                      { id: 'glassmorphic', label: 'Glassmorphic', desc: 'Dark aurora, frosted glass' },
-                      { id: 'neon-editorial', label: 'Neon Editorial', desc: 'Cream paper, ink borders' },
-                      { id: 'neumorphic', label: 'Neumorphic', desc: 'Soft gray, embossed' },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => handleThemeChange(t.id)}
-                        style={{
-                          flex: 1,
-                          padding: '14px 16px',
-                          borderRadius: isNeumorphic ? 20 : 16,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          transition: 'all .2s',
-                          ...(activeTheme === t.id
-                            ? isEditorial
-                              ? { border: '2px solid var(--ink)', background: 'var(--paper-2, rgba(0,0,0,.03))' }
-                              : isNeumorphic
-                              ? { border: 'none', background: 'var(--surface, var(--bg))', boxShadow: 'var(--in-sm)' }
-                              : { border: '2px solid var(--color-primary)', background: 'rgba(139,92,246,.1)' }
-                            : isEditorial
-                            ? { border: '1px solid var(--rule, rgba(0,0,0,.15))', background: 'transparent' }
-                            : isNeumorphic
-                            ? { border: 'none', background: 'var(--surface, var(--bg))', boxShadow: 'var(--out-sm)' }
-                            : { border: '1px solid var(--line)', background: 'transparent' }),
-                        }}
-                      >
-                        <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--fg)', marginBottom: 4 }}>
-                          {t.label}
-                        </span>
-                        <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>
-                          {t.desc}
-                        </span>
-                      </button>
-                    ))}
+                  <label style={labelStyle}>Appearance</label>
+                  <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '2px 0 8px' }}>System follows your phone or computer and switches with it.</p>
+                  <div style={{ maxWidth: 360 }}>
+                    <ModeSwitch value={appearance} onChange={setAppearance} size="md" />
                   </div>
                 </div>
 

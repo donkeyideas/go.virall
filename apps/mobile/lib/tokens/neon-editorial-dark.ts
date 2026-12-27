@@ -2,21 +2,21 @@ export const neonEditorialDarkTokens = {
   name: 'neon-editorial-dark' as const,
 
   // Backgrounds — deep dark
-  bg: '#0d0d12',
-  bgMid: '#141419',
-  bgTop: '#1a1a22',
+  bg: '#121110',
+  bgMid: '#1a1916',
+  bgTop: '#22201c',
 
   // Foreground — warm off-white on dark
-  fg: '#e2ddd5',
-  ink: '#e2ddd5',
-  muted: '#7a7570',
-  subtle: '#5a5550',
+  fg: '#f2ece0',
+  ink: '#f2ece0',
+  muted: '#a8a093',
+  subtle: '#857e72',
   faint: '#3a3835',
 
   // Surfaces — dark with subtle warmth
-  surface: '#141419',
-  surfaceAlt: '#1a1a22',
-  line: '#2e2c28',
+  surface: '#1b1a17',
+  surfaceAlt: '#26241f',
+  line: '#3d3a34',
   lineWidth: 1.5,
   lineWidthThick: 2,
 

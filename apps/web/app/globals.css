@@ -195,6 +195,8 @@ div > iframe[title="Stripe"] {
   }
   /* Room for the fixed menu button so it doesn't sit on the search box */
   .topbar { padding-left: 68px !important; }
+  /* The sidebar is hidden here, so its grid column has to go too (pages were squeezed into 220px) */
+  .dash-shell { grid-template-columns: minmax(0, 1fr) !important; }
   /* Override sidebar grid to single column */
   [data-theme="glassmorphic"] .min-h-screen,
   [data-theme="neon-editorial"] .min-h-screen {
@@ -412,3 +414,110 @@ div > iframe[title="Stripe"] {
 @media (max-width: 560px) {
   .mk-score-form > input, .mk-score-form > select, .mk-score-form > button { flex: 1 1 100% !important; width: 100%; }
 }
+
+/* ── Dark mode for the one dashboard design (Dec 2026) ──────────────
+   data-mode is set before paint by the dashboard layout (Light / Dark /
+   System). Same Neon Editorial look: lime and pink stay, cream turns
+   near-black, borders soften. */
+[data-theme="neon-editorial"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #121110;
+  --bg-mid: #1a1916;
+  --bg-top: #22201c;
+  --fg: #f2ece0;
+  --paper: #121110;
+  --paper-2: #2a2824;
+  --line: rgba(242, 236, 224, 0.28);
+  --line-2: rgba(242, 236, 224, 0.45);
+  --ink: #f2ece0;
+  --muted: #a8a093;
+  --subtle: #857e72;
+  --color-primary: #a6e05a;
+  --color-primary-soft: #bdf07a;
+  --color-accent: #ff5c93;
+  --color-good: #a6e05a;
+  --color-warn: #e0b04a;
+  --color-bad: #ff5c93;
+  --color-info: #7d9bff;
+  --shadow-card: 5px 5px 0 rgba(242, 236, 224, 0.28);
+  --shadow-floating: 8px 8px 0 rgba(242, 236, 224, 0.28);
+  --shadow-button: 3px 3px 0 rgba(242, 236, 224, 0.35);
+  --card-background: #1b1a17;
+  --card-border: 1.5px solid rgba(242, 236, 224, 0.28);
+  --card-hover-border: rgba(242, 236, 224, 0.5);
+  --card-hover-shadow: 8px 8px 0 rgba(242, 236, 224, 0.28);
+  --input-bg: #1b1a17;
+  --input-border: rgba(242, 236, 224, 0.35);
+  --input-focus-border: #f2ece0;
+  --input-focus-ring: 3px 3px 0 rgba(242, 236, 224, 0.35);
+  --input-placeholder: #857e72;
+  --btn-primary-text: #0b0b0b;
+  --btn-primary-border: 1.5px solid #c8ff3d;
+  --btn-outline-shadow: 3px 3px 0 rgba(242, 236, 224, 0.35);
+  --cream: #2a2824;
+  --rule: rgba(242, 236, 224, 0.14);
+  --rule-dk: rgba(242, 236, 224, 0.3);
+}
+[data-theme="neon-editorial"][data-mode="dark"] body::before { opacity: 0; }
+[data-theme="neon-editorial"][data-mode="dark"] ::selection { color: #0b0b0b; }
+/* Anything drawn on lime keeps black text in both modes. */
+[data-theme="neon-editorial"][data-mode="dark"] .on-lime,
+[data-theme="neon-editorial"][data-mode="dark"] .on-lime * { color: #0b0b0b !important; }
+
+/* ── Today (Dec 2026 redesign) ─────────────────────────────────── */
+.today-hero {
+  background: #0b0b0b; color: #f4ecde; border-radius: 22px; padding: 30px 32px;
+  box-shadow: 6px 6px 0 var(--lime, #c8ff3d); display: grid; grid-template-columns: 1fr 260px; gap: 32px; margin-bottom: 22px;
+}
+[data-mode="dark"] .today-hero { background: #24221e; border: 1.5px solid rgba(242,236,224,.12); }
+.today-k { color: #c8ff3d; font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+.today-hook { font-family: var(--font-display); font-weight: 800; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.15; margin: 0 0 14px; max-width: 26ch; letter-spacing: -.01em; color: #f4ecde; }
+.today-why { margin: 0 0 20px; opacity: .85; max-width: 58ch; font-size: 15px; line-height: 1.5; }
+.today-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.today-btn { background: #c8ff3d; color: #0b0b0b !important; border: 1.5px solid #c8ff3d; }
+.today-btn-o { background: none; color: #f4ecde; border: 1.5px solid rgba(244,236,222,.4); }
+.today-btn:hover, .today-btn-o:hover { transform: translate(-1px,-1px); box-shadow: 2px 2px 0 #f4ecde; }
+.today-whycol { border-left: 1px solid rgba(244,236,222,.22); padding-left: 26px; display: flex; flex-direction: column; gap: 16px; font-size: 14px; }
+.today-whybig { font-family: var(--font-display); font-weight: 800; font-size: 28px; line-height: 1.05; color: #f4ecde; }
+.today-grid3 { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+.today-row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+.today-list { list-style: none; padding: 0; margin: 0; }
+.today-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--fg); }
+.today-list li:last-child { border-bottom: none; }
+.today-list em { display: block; font-style: normal; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.today-list .m { color: var(--muted); white-space: nowrap; }
+.today-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.today-day { border: 1.5px solid var(--rule-dk); border-radius: 12px; padding: 12px; min-height: 92px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; color: var(--fg); min-width: 0; }
+.today-day .h { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-day.done { border-color: var(--line); background: var(--paper-2); }
+.today-day.now { border-color: var(--line); box-shadow: 3px 3px 0 var(--ink); background: var(--card-background); }
+.today-ask { position: fixed; right: 22px; bottom: 22px; z-index: 60; background: #c8ff3d; color: #0b0b0b; border: 1.5px solid #0b0b0b; border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 3px 3px 0 #0b0b0b; }
+.today-chat { position: fixed; right: 22px; bottom: 22px; z-index: 70; width: min(420px, calc(100vw - 28px)); max-height: min(640px, calc(100vh - 44px)); overflow: auto; border-radius: 20px; box-shadow: 8px 8px 0 rgba(0,0,0,.25); background: var(--card-background); }
+.today-chat-x { position: absolute; top: 12px; right: 12px; z-index: 2; background: var(--paper-2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+@media (max-width: 1100px) {
+  .today-grid3 { grid-template-columns: 1fr 1fr; }
+  .today-hero { grid-template-columns: 1fr; }
+  .today-whycol { border-left: none; padding-left: 0; flex-direction: row; flex-wrap: wrap; gap: 26px; }
+  .today-row2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .today-grid3 { grid-template-columns: 1fr; }
+  .today-hero { padding: 24px 20px; }
+  .today-week { grid-template-columns: repeat(4, 1fr); }
+  .today-acct { align-items: flex-start !important; width: 100%; }
+  .today-ask { right: 14px; bottom: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .today-btn:hover, .today-btn-o:hover { transform: none; } }
+
+/* ── Hub tabs (Create, Growth, Money) ── */
+.hub-tabs { display: flex; gap: 6px; border-bottom: 1.5px solid var(--line); margin-bottom: 26px; overflow-x: auto; scrollbar-width: none; }
+.hub-tabs::-webkit-scrollbar { display: none; }
+.hub-tab { padding: 10px 16px; border: 1.5px solid transparent; border-bottom: none; border-radius: 12px 12px 0 0; font-weight: 600; font-size: 14.5px; color: var(--muted); text-decoration: none; margin-bottom: -1.5px; white-space: nowrap; }
+.hub-tab[aria-current="page"] { border-color: var(--line); background: var(--card-background); color: var(--fg); }
+.hub-steps { display: grid; gap: 0; }
+.hub-steps li { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--rule); font-size: 14.5px; color: var(--fg); }
+.hub-steps li:last-child { border-bottom: none; }
+
+/* Cards that are lime, or black, by design keep their look in dark mode. */
+[data-mode="dark"] .gv-lime-card { --ink: #0b0b0b; --fg: #0b0b0b; --paper: #f4ecde; --paper-2: #ebe1cf; --muted: #4a463e; --line: #0b0b0b; color: #0b0b0b; }
+[data-mode="dark"] .gv-ink-card { background: #24221e !important; color: #f2ece0 !important; border-color: rgba(242, 236, 224, 0.2) !important; --paper: #f2ece0; }

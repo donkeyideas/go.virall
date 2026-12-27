@@ -18,6 +18,7 @@ import {
   IconGlobe,
 } from '@/components/icons/Icons';
 import type { ComponentType } from 'react';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -78,6 +79,7 @@ function syncColor(status: string): string {
 // ── Main Screen ───────────────────────────────────────────────────────
 
 export default function AudienceScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -144,7 +146,7 @@ export default function AudienceScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{
           padding: 20,
           paddingTop: insets.top + 10,
@@ -319,6 +321,7 @@ export default function AudienceScreen() {
             </View>
           </View>
         )}
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );

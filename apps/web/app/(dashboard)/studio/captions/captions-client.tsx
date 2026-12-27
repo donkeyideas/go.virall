@@ -216,7 +216,7 @@ export function CaptionsClient({ theme, platforms }: Props) {
               transition: 'all .2s',
               ...(selectedPlatform === p.id
                 ? isEditorial
-                  ? { background: 'var(--ink)', color: '#fff' }
+                  ? { background: 'var(--ink)', color: 'var(--paper)' }
                   : isNeumorphic
                   ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                   : { background: 'var(--color-primary)', color: '#fff' }

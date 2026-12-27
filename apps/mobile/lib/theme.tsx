@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { glassmorphicTokens } from './tokens/glassmorphic';
 import { glassmorphicLightTokens } from './tokens/glassmorphic-light';
@@ -55,40 +56,56 @@ const THEME_MAP: Record<ThemeName, ThemeTokens> = {
 };
 
 // ── Context ────────────────────────────────────────────────────────────
+/** Light / Dark / System (Dec 2026): one design, Neon Editorial, in light or dark. */
+export type Appearance = 'light' | 'dark' | 'system';
+
 interface ThemeContextValue {
   theme: ThemeName;
   tokens: ThemeTokens;
+  /** Kept for older screens: picks light or dark from the theme name given. */
   setTheme: (t: ThemeName) => void;
+  appearance: Appearance;
+  setAppearance: (a: Appearance) => void;
   ready: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = '@govirall/theme';
-const VALID_THEMES: ThemeName[] = ['glassmorphic', 'glassmorphic-light', 'neon-editorial', 'neon-editorial-dark'];
+const APPEARANCE_KEY = '@govirall/appearance';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeName>('glassmorphic');
+  const system = useColorScheme();
+  const [appearance, setAppearanceState] = useState<Appearance>('system');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((stored) => {
-      if (stored && VALID_THEMES.includes(stored as ThemeName)) {
-        setThemeState(stored as ThemeName);
+    Promise.all([AsyncStorage.getItem(APPEARANCE_KEY), AsyncStorage.getItem(STORAGE_KEY)]).then(([a, old]) => {
+      if (a === 'light' || a === 'dark' || a === 'system') {
+        setAppearanceState(a);
+      } else if (old) {
+        // People who picked a theme before keep its brightness.
+        setAppearanceState(old === 'glassmorphic' || old === 'neon-editorial-dark' ? 'dark' : 'light');
       }
       setReady(true);
     });
   }, []);
 
-  const setTheme = useCallback((t: ThemeName) => {
-    setThemeState(t);
-    AsyncStorage.setItem(STORAGE_KEY, t);
+  const setAppearance = useCallback((a: Appearance) => {
+    setAppearanceState(a);
+    AsyncStorage.setItem(APPEARANCE_KEY, a);
   }, []);
 
+  const setTheme = useCallback((t: ThemeName) => {
+    setAppearance(getMode(t));
+  }, [setAppearance]);
+
+  const mode: ColorMode = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
+  const theme = buildThemeName('neon-editorial', mode);
   const tokens = useMemo(() => THEME_MAP[theme], [theme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, tokens, setTheme, ready }}>
+    <ThemeContext.Provider value={{ theme, tokens, setTheme, appearance, setAppearance, ready }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -102,4 +119,11 @@ export function useTheme(): ThemeContextValue {
 
 export function useTokens(): ThemeTokens {
   return useTheme().tokens;
+}
+
+/** Everyone is on the Neon Editorial design now (light or dark), so screens built for it can use its full token set. */
+export type EditorialTokens = NeonEditorialTheme | NeonEditorialDarkTheme;
+export function useEditorialTokens(): EditorialTokens {
+  const t = useTheme().tokens;
+  return (isEditorial(t) ? t : THEME_MAP['neon-editorial']) as EditorialTokens;
 }

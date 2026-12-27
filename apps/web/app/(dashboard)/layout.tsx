@@ -6,6 +6,8 @@ import { DashboardShell } from '@govirall/ui-web';
 import { LimitPrompt } from '@/components/LimitPrompt';
 import { after } from 'next/server';
 import { onVisit } from '@/lib/track';
+import { getAppearance, modeScript } from '@/lib/appearance';
+import { setAppearance } from '@/lib/actions/settings';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -44,7 +46,9 @@ export default async function DashboardLayout({
   const visitor = user.id;
   after(() => onVisit(visitor));
 
-  const theme = profile?.theme ?? 'glassmorphic';
+  // One design for everyone (Neon Editorial); light or dark comes from the appearance choice.
+  const theme = 'neon-editorial';
+  const appearance = await getAppearance(admin, user.id, profile?.theme);
 
   // Upgrade card only for free users, with the live Creator price.
   let upgrade: { price: string } | null = null;
@@ -60,15 +64,8 @@ export default async function DashboardLayout({
 
   return (
     <>
-      {/* Apply the user's theme to <html> before paint to avoid a flash of the
-          static root-layout default (the root layout no longer reads cookies). */}
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `document.documentElement.setAttribute('data-theme', ${JSON.stringify(
-            theme,
-          )});`,
-        }}
-      />
+      {/* Design + light/dark on <html> before paint, so there's no flash. */}
+      <script dangerouslySetInnerHTML={{ __html: modeScript(appearance) }} />
       <DashboardShell
         theme={theme}
         displayName={profile?.display_name ?? user.email ?? ''}
@@ -76,6 +73,8 @@ export default async function DashboardLayout({
         handle={profile?.handle ?? undefined}
         isAdmin={profile?.role === 'admin'}
         upgrade={upgrade}
+        appearance={appearance}
+        onAppearance={setAppearance}
       >
         {children}
         <LimitPrompt />

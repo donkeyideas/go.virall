@@ -46,7 +46,7 @@ export default async function AudiencePage() {
     findOutliers(userId, admin),
   ]);
 
-  const theme = profileRes.data?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
   const platforms = platformsRes.data ?? [];
   const healthy = new Set(platforms.filter((p) => p.sync_status === 'healthy').map((p) => p.id as string));
   // One total per day (it used to show the first and last raw snapshot, of whichever accounts, so 0 to 0).

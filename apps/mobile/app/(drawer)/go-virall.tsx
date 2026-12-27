@@ -7,6 +7,7 @@ import { useAccount } from '@/lib/account-context';
 import { ThemedCard } from '@/components/ui/ThemedCard';
 import { Kicker } from '@/components/ui/Kicker';
 import { AccountPicker } from '@/components/ui/AccountPicker';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Signal {
@@ -43,6 +44,7 @@ function fmtK(n: number): string {
 
 // ── Main Screen ──────────────────────────────────────────────────────────
 export default function GoVirallScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -85,7 +87,7 @@ export default function GoVirallScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accentColor} />}
       >
@@ -286,6 +288,7 @@ export default function GoVirallScreen() {
             <Text style={{ color: muted, fontSize: 14 }}>No data available</Text>
           </View>
         )}
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );

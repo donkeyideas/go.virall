@@ -225,7 +225,7 @@ export function IdeasClient({ theme, platforms }: Props) {
               transition: 'all .2s',
               ...(selectedPlatform === p.id
                 ? isEditorial
-                  ? { background: 'var(--ink)', color: '#fff' }
+                  ? { background: 'var(--ink)', color: 'var(--paper)' }
                   : isNeumorphic
                   ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                   : { background: 'var(--color-primary)', color: '#fff' }
@@ -419,7 +419,7 @@ export function IdeasClient({ theme, platforms }: Props) {
                     <span style={{
                       padding: '3px 10px', fontSize: 11, fontWeight: 600, borderRadius: 999,
                       ...(isEditorial
-                        ? { background: 'var(--ink)', color: '#fff' }
+                        ? { background: 'var(--ink)', color: 'var(--paper)' }
                         : isNeumorphic
                         ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--out-sm)' }
                         : { background: 'rgba(139,92,246,.15)', color: 'var(--color-primary)' }),

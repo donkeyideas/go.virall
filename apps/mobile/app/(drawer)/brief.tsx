@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { ThemedCard } from '@/components/ui/ThemedCard';
 import { Button } from '@/components/ui/Button';
 import { askAndRegister, pushStatus } from '@/lib/push';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 // Same shape as apps/web/lib/brief.ts
 type BriefAccount = {
@@ -33,6 +34,7 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 
 export default function BriefScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const [brief, setBrief] = useState<Brief | null>(null);
@@ -83,7 +85,7 @@ export default function BriefScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView
+      <ScrollView {...tabScroll}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 48, gap: 16 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={accent} />}
       >
@@ -195,6 +197,7 @@ export default function BriefScreen() {
           </ThemedCard>
         )}
         {pushMsg && <Text style={{ fontSize: 13, color: muted }}>{pushMsg}</Text>}
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );

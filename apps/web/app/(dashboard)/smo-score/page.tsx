@@ -31,7 +31,7 @@ export default async function SmoScorePage({ searchParams }: { searchParams: Pro
       .eq('user_id', user.id),
   ]);
 
-  const theme = profileRes.data?.theme ?? 'glassmorphic';
+  const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
   const connectedCount = (platformsRes.data ?? []).filter((p: { sync_status: string }) => p.sync_status === 'healthy').length;
   const smo = smoRes.data;
   const factors = smo

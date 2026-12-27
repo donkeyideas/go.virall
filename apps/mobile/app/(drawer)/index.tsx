@@ -1,323 +1,304 @@
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Platform } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Pressable, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTokens, isGlass, isEditorial, isNeumorphic } from '@/lib/theme';
-import { neumorphicRaisedStyle, neumorphicInsetCircleStyle } from '@/components/ui/NeumorphicView';
-import type { NeumorphicTheme } from '@/lib/tokens/neumorphic';
-import { useAuth } from '@/lib/auth';
-import { useAccount } from '@/lib/account-context';
-import { useTodayData } from '@/hooks/useTodayData';
-import { PulseStats, type PulseStat } from '@/components/cards/PulseMetric';
-import { SmoCard } from '@/components/cards/SmoCard';
-import { NextPostCard } from '@/components/cards/NextPostCard';
-import { ActionCard } from '@/components/cards/ActionCard';
-import { WinCard } from '@/components/cards/WinCard';
-import { PlatformsCard } from '@/components/cards/PlatformsCard';
-import { ContentCard } from '@/components/cards/TopContentCard';
-import { QuickStatsCard } from '@/components/cards/QuickStatsCard';
-import { GrowthChart } from '@/components/charts/GrowthChart';
-import { StrategistChat } from '@/components/cards/StrategistChat';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { useEditorialTokens as useTokens } from '@/lib/theme';
+import { api } from '@/lib/api';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
+import { useAccountSheet } from '@/lib/account-sheet';
+import { IconChevronDown, IconCheck } from '@/components/icons/Icons';
 
-function getGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+/**
+ * Today (Dec 2026 redesign). Same data as govirall.com/today, from /api/today:
+ * one idea to post, the score with the fastest way to raise it, followers,
+ * this week's posts and where the followers are.
+ */
+type TodayData = {
+  name: string;
+  dateLabel: string;
+  hour: number;
+  accounts: { id: string; platform: string; handle: string | null; followers: number }[];
+  selectedId: string | null;
+  idea: { hook: string; why: string; target: string | null } | null;
+  followers: { current: number; spark: number[]; delta7: number | null; since: { date: string; count: number } | null } | null;
+  posts: { id: string; caption: string; handle: string | null; platform: string; at: string; likes: number; comments: number }[];
+  week: { key: string; label: string; count: number; where: string | null }[];
+  score: { value: number; line: string; delta7: number | null; step: { label: string; value: number; text: string; href: string; cta: string; upTo: number } | null } | null;
+  why: { big: string; small: string }[];
+};
+
+const LIME = '#c8ff3d';
+const BLACK = '#0b0b0b';
+const CREAM = '#f4ecde';
+const PLATFORM: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', twitch: 'Twitch' };
+
+function signed(n: number) {
+  return `${n > 0 ? '+' : ''}${n.toLocaleString('en-US')}`;
+}
+function ago(iso: string) {
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  if (d <= 0) return 'today';
+  if (d === 1) return 'yesterday';
+  return new Date(iso).toLocaleDateString('en-US', { weekday: 'short' });
+}
+function shortDate(d: string) {
+  return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+/** Web links from the score step, mapped to app screens. */
+function openStep(href: string) {
+  if (href.startsWith('/create')) {
+    const mode = new URLSearchParams(href.split('?')[1] ?? '').get('mode');
+    const to = mode === 'bio' ? '/(drawer)/bio' : mode === 'schedule' ? '/(drawer)/compose' : '/(drawer)/captions';
+    router.push(to as never);
+  } else if (href.startsWith('/money')) router.push('/(drawer)/revenue' as never);
+  else router.push('/(drawer)/growth' as never);
 }
 
-function getDateMeta(): string {
-  const d = new Date();
-  const day = d.toLocaleDateString('en-US', { weekday: 'short' });
-  const month = d.toLocaleDateString('en-US', { month: 'short' });
-  const date = d.getDate();
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${day} · ${month} ${date} · ${time}`;
-}
-
-// ── Main Screen ────────────────────────────────────────────────────
 export default function TodayScreen() {
   const t = useTokens();
   const insets = useSafeAreaInsets();
-  const { user: authUser } = useAuth();
-  const { selectedAccountId } = useAccount();
-  const {
-    loading, error, user, pulse, smo, nextPost, actions, wins,
-    platforms, postCount, topPosts, scheduledPosts, connectedPlatformCount,
-    engagementRate, growthData, refresh,
-  } = useTodayData(selectedAccountId);
+  const scroll = useTabBarScroll();
+  const sheet = useAccountSheet();
+  const [data, setData] = useState<TodayData | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [ideaMsg, setIdeaMsg] = useState('');
 
-  const firstName = user?.displayName?.split(' ')[0]
-    ?? authUser?.user_metadata?.display_name?.split(' ')[0]
-    ?? 'there';
+  const load = useCallback(async (acct: string | null) => {
+    try {
+      setError(null);
+      const res = await api.get<TodayData>(`/today${acct ? `?account=${acct}` : ''}`);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load today');
+    }
+  }, []);
 
-  // Convert pulse data to PulseStat[] for PulseStats component — matches web KPI row
-  const pulseStats: PulseStat[] = [
-    { label: 'Followers', value: pulse.followers.formatted, delta: pulse.followers.delta, deltaVariant: pulse.followers.deltaVariant },
-    { label: 'Posts', value: postCount > 0 ? (postCount >= 1_000_000 ? `${(postCount / 1_000_000).toFixed(1)}M` : postCount >= 1_000 ? `${(postCount / 1_000).toFixed(1)}K` : String(postCount)) : '--', delta: postCount > 0 ? 'Total' : undefined, deltaVariant: 'flat' },
-    { label: 'Revenue', value: pulse.revenueMtd.formatted, delta: pulse.revenueMtd.delta, deltaVariant: pulse.revenueMtd.deltaVariant },
-    { label: 'Pipeline', value: pulse.pipeline.formatted, delta: pulse.pipeline.delta, deltaVariant: pulse.pipeline.deltaVariant },
-    { label: 'Platforms', value: String(connectedPlatformCount), delta: connectedPlatformCount > 0 ? 'connected' : undefined, deltaVariant: connectedPlatformCount > 0 ? 'good' : 'flat' },
-  ];
+  useEffect(() => { load(account); }, [account, load]);
 
-  // Loading state
-  if (loading) {
-    const color = isGlass(t) ? t.violet : isEditorial(t) ? t.lime : t.accent;
+  const card = { backgroundColor: t.surface, borderWidth: 1.5, borderColor: t.ink, borderRadius: 18, padding: 16, marginBottom: 12 } as const;
+  const h4 = { fontFamily: t.fontDisplayBold, fontSize: 18, color: t.ink } as const;
+  const meta = { fontFamily: t.fontBody, fontSize: 12.5, color: t.muted, marginTop: 2, marginBottom: 10 } as const;
+  const big = { fontFamily: t.fontDisplayBold, fontSize: 38, color: t.ink, letterSpacing: -0.5 } as const;
+  const fix = { backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12, marginTop: 10 } as const;
+
+  if (!data) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-        <ActivityIndicator size="large" color={color} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg, padding: 24 }}>
+        {error ? (
+          <>
+            <Text style={{ fontFamily: t.fontBody, color: t.muted, textAlign: 'center', marginBottom: 12 }}>{error}</Text>
+            <Pressable onPress={() => load(account)} style={{ borderWidth: 1.5, borderColor: t.ink, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 }}>
+              <Text style={{ fontFamily: t.fontBodySemibold, color: t.ink }}>Try again</Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={t.ink} />
+        )}
       </View>
     );
   }
 
+  const greeting = data.hour < 12 ? 'Morning' : data.hour < 17 ? 'Afternoon' : 'Evening';
+  const firstName = data.name.split(' ')[0];
+  const initial = (data.name.trim()[0] ?? '?').toUpperCase();
+  const total = data.accounts.reduce((s, a) => s + a.followers, 0);
+  const selected = data.accounts.find((a) => a.id === data.selectedId) ?? null;
+  const f = data.followers;
+  const postsThisWeek = data.week.reduce((s, d) => s + d.count, 0);
+
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40, paddingTop: insets.top + 10 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={refresh}
-            tintColor={isGlass(t) ? t.violet : isEditorial(t) ? t.lime : t.accent}
-          />
-        }
+        {...scroll}
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={t.ink} onRefresh={async () => { setRefreshing(true); await load(account); setRefreshing(false); }} />}
       >
-        {/* ── Greeting area ─────────────────────────── */}
-        {isGlass(t) && (
-          <View style={{ paddingLeft: 76, paddingRight: 20, paddingTop: 24, paddingBottom: 16 }}>
-            <View style={{ position: 'absolute', right: 20, top: 24 }}>
-              <View style={{
-                width: 36, height: 36, borderRadius: 18,
-                backgroundColor: t.violet,
-                justifyContent: 'center', alignItems: 'center',
-                ...(Platform.OS === 'ios' ? { shadowColor: t.violet, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 12 } : { elevation: 6 }),
-              }}>
-                <Text style={{ fontFamily: t.fontDisplayItalic, color: t.bg, fontSize: 14, fontWeight: '700' }}>
-                  {firstName[0]?.toUpperCase() ?? 'G'}
-                </Text>
-              </View>
-              {/* Online indicator dot */}
-              <View style={{
-                position: 'absolute', bottom: 0, right: 0,
-                width: 10, height: 10, borderRadius: 5,
-                backgroundColor: t.good,
-                borderWidth: 2, borderColor: t.bg,
-              }} />
-            </View>
-            <Text style={{ fontFamily: t.fontDisplay, fontSize: 38, color: t.fg, lineHeight: 40, letterSpacing: -0.5 }}>
-              {`${getGreeting()},\n`}
-              <Text style={{ fontFamily: t.fontDisplayItalic, color: t.rose }}>{`${firstName}`}</Text>
-              <Text style={{ fontFamily: t.fontDisplayItalic, color: t.mint }}>{'.'}</Text>
-            </Text>
-            <Text style={{ fontFamily: t.fontBody, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: t.subtle, marginTop: 8 }}>
-              {getDateMeta()}
+        {/* Header */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={{ fontFamily: t.fontBody, fontSize: 13, color: t.muted }}>{data.dateLabel}</Text>
+            <Text style={{ fontFamily: t.fontDisplayItalic, fontSize: 32, color: t.ink, letterSpacing: -0.5 }}>
+              {data.accounts.length ? `${greeting}, ` : 'Welcome, '}
+              <Text style={{ fontFamily: t.fontDisplayBold }}>{firstName}.</Text>
             </Text>
           </View>
-        )}
+          <Pressable onPress={sheet.open} accessibilityLabel="Settings and appearance" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: BLACK, borderWidth: 1.5, borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 16, color: LIME }}>{initial}</Text>
+          </Pressable>
+        </View>
 
-        {isEditorial(t) && (
-          <View style={{ paddingLeft: 76, paddingRight: 20, paddingTop: 20, paddingBottom: 14, borderBottomWidth: 1.5, borderBottomColor: t.ink }}>
-            {/* Kicker row */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6, marginRight: 50 }}>
-              <Text style={{ fontFamily: t.fontBody, fontSize: 10, letterSpacing: 1.8, textTransform: 'uppercase', color: t.ink }}>Today's briefing</Text>
-              <View style={{ flex: 1, height: 1.5, backgroundColor: t.ink, marginLeft: 10 }} />
-            </View>
-            {/* Avatar top-right */}
-            <View style={{ position: 'absolute', right: 20, top: 20 }}>
-              <View style={{
-                width: 36, height: 36, borderRadius: 18,
-                backgroundColor: t.pink,
-                borderWidth: 1.5, borderColor: t.ink,
-                justifyContent: 'center', alignItems: 'center',
-                ...t.shadowButton,
-              }}>
-                <Text style={{ fontFamily: t.fontDisplayItalic, color: t.bg, fontSize: 13, fontWeight: '700' }}>
-                  {firstName[0]?.toUpperCase() ?? 'G'}
-                </Text>
-              </View>
-            </View>
-            {/* Headline */}
-            <Text style={{ fontFamily: t.fontDisplayItalic, fontSize: 42, color: t.ink, lineHeight: 40, letterSpacing: -1.5, marginTop: 6 }}>
-              {`${getGreeting()}, `}
-              <Text style={{ backgroundColor: t.lime, paddingHorizontal: 6 }}>{firstName}</Text>
-              {'.'}
-            </Text>
-            {/* Date/time below headline */}
-            <Text style={{ fontFamily: t.fontBody, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: t.muted, marginTop: 8 }}>
-              {getDateMeta()}
-            </Text>
+        {/* Brand-new user: connect first */}
+        {data.accounts.length === 0 ? (
+          <View style={{ backgroundColor: BLACK, borderRadius: 22, padding: 20, marginBottom: 16, borderRightWidth: 5, borderBottomWidth: 5, borderColor: LIME }}>
+            <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13, color: LIME, marginBottom: 8 }}>One step before your first idea</Text>
+            <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 22, color: CREAM, marginBottom: 10 }}>Connect your account so we can read your posts</Text>
+            <Text style={{ fontFamily: t.fontBody, fontSize: 14, color: CREAM, opacity: 0.85, marginBottom: 16 }}>We look at what you've posted and what got replies, then give you one idea a day built on what already works for you. We never post for you.</Text>
+            <Pressable onPress={() => router.push('/(drawer)/settings' as never)} style={{ backgroundColor: LIME, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
+              <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 15, color: BLACK }}>Connect an account</Text>
+            </Pressable>
           </View>
-        )}
+        ) : (
+          <>
+            {/* Account switcher */}
+            {data.accounts.length > 1 && (
+              <Pressable onPress={() => setPicker(true)} style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: t.ink, borderRadius: 14, backgroundColor: t.surface, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 14 }}>
+                <Text style={{ flex: 1, fontFamily: t.fontBodySemibold, fontSize: 14, color: t.ink }} numberOfLines={1}>
+                  {selected ? `@${(selected.handle ?? '').replace(/^@/, '')}` : `All ${data.accounts.length} accounts`}
+                </Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 13, color: t.muted, marginRight: 8 }}>{(selected ? selected.followers : total).toLocaleString('en-US')} followers</Text>
+                <IconChevronDown size={18} color={t.ink} />
+              </Pressable>
+            )}
 
-        {isNeumorphic(t) && (
-          <View style={{ paddingLeft: 76, paddingRight: 24, paddingTop: 20, paddingBottom: 18 }}>
-            {/* Avatar block top-right */}
-            <View style={{ position: 'absolute', right: 24, top: 20 }}>
-              <View style={{
-                flexDirection: 'row', alignItems: 'center', gap: 10,
-                paddingVertical: 4, paddingLeft: 4, paddingRight: 12,
-                borderRadius: 999,
-                ...neumorphicRaisedStyle(t as NeumorphicTheme, 'sm'),
-              }}>
-                <View style={neumorphicInsetCircleStyle(t as NeumorphicTheme, 34)}>
-                  <Text style={{ fontFamily: t.fontDisplayItalic, color: t.accent, fontSize: 13 }}>
-                    {firstName[0]?.toUpperCase() ?? 'G'}
-                  </Text>
+            {/* The idea */}
+            {data.idea && (
+              <View style={{ backgroundColor: t.name === 'neon-editorial-dark' ? '#24221e' : BLACK, borderRadius: 22, padding: 20, marginBottom: 16, borderRightWidth: 5, borderBottomWidth: 5, borderColor: LIME }}>
+                <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13, color: LIME, marginBottom: 8 }}>Post this today{data.idea.target ? ` on ${data.idea.target}` : ''}</Text>
+                <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 22, lineHeight: 27, color: CREAM, marginBottom: 10 }}>{`\u201C${data.idea.hook}\u201D`}</Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 14, lineHeight: 20, color: CREAM, opacity: 0.85, marginBottom: 14 }}>{data.idea.why}</Text>
+                {data.why.length > 0 && (
+                  <View style={{ flexDirection: 'row', gap: 18, marginBottom: 16 }}>
+                    {data.why.slice(0, 2).map((w) => (
+                      <View key={w.small} style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 19, color: CREAM }}>{w.big}</Text>
+                        <Text style={{ fontFamily: t.fontBody, fontSize: 12, color: CREAM, opacity: 0.75 }} numberOfLines={3}>{w.small}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Pressable onPress={() => router.push({ pathname: '/(drawer)/compose', params: { hook: data.idea!.hook } } as never)} style={{ backgroundColor: LIME, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
+                  <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 15, color: BLACK }}>Write it for me</Text>
+                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <Pressable
+                    onPress={() => Clipboard.setStringAsync(data.idea!.hook).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); })}
+                    style={{ flex: 1, borderWidth: 1.5, borderColor: 'rgba(244,236,222,0.35)', borderRadius: 14, paddingVertical: 11, alignItems: 'center' }}
+                  >
+                    <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13.5, color: CREAM }}>{copied ? 'Copied' : 'Copy the hook'}</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={asking}
+                    onPress={async () => {
+                      setAsking(true);
+                      setIdeaMsg('');
+                      try {
+                        const r = await api.post<{ idea: { hook: string; why: string } }>('/brief/idea', {});
+                        setData((d) => (d && d.idea ? { ...d, idea: { ...d.idea, hook: r.idea.hook, why: r.idea.why } } : d));
+                      } catch (e) {
+                        setIdeaMsg(e instanceof Error ? e.message : 'Try again in a minute');
+                      }
+                      setAsking(false);
+                    }}
+                    style={{ flex: 1, borderWidth: 1.5, borderColor: 'rgba(244,236,222,0.35)', borderRadius: 14, paddingVertical: 11, alignItems: 'center', opacity: asking ? 0.6 : 1 }}
+                  >
+                    <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13.5, color: CREAM }}>{asking ? 'Thinking...' : 'Another idea'}</Text>
+                  </Pressable>
                 </View>
-                <Text style={{ fontFamily: t.fontBodyBold, fontSize: 12, color: t.fg, letterSpacing: 0.2 }}>{firstName}</Text>
+                {!!ideaMsg && <Text style={{ fontFamily: t.fontBody, fontSize: 13, color: LIME, marginTop: 10 }}>{ideaMsg}</Text>}
+              </View>
+            )}
+
+            {/* Score + followers */}
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
+              <View style={{ ...card, flex: 1, marginBottom: 0 }}>
+                <Text style={meta}>Score</Text>
+                <Text style={big}>{data.score ? data.score.value : '--'}</Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 12, color: data.score?.delta7 ? (data.score.delta7 > 0 ? t.good : t.bad) : t.muted }} numberOfLines={2}>
+                  {data.score ? (data.score.delta7 ? `${signed(data.score.delta7)} this week` : 'Most start at 10 to 30') : 'After the next sync'}
+                </Text>
+              </View>
+              <View style={{ ...card, flex: 1, marginBottom: 0 }}>
+                <Text style={meta}>Followers</Text>
+                <Text style={big}>{(f?.current ?? 0).toLocaleString('en-US')}</Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 12, color: f?.delta7 ? (f.delta7 > 0 ? t.good : t.bad) : t.muted }} numberOfLines={2}>
+                  {f?.delta7 ? `${signed(f.delta7)} this week` : f?.since ? `${signed(f.current - f.since.count)} since ${shortDate(f.since.date)}` : 'Weekly change after 7 days'}
+                </Text>
               </View>
             </View>
-            {/* Headline */}
-            <Text style={{ fontFamily: t.fontDisplay, fontSize: 36, color: t.ink, lineHeight: 38, letterSpacing: -1.2 }}>
-              {`${getGreeting()},\n`}
-              <Text style={{ fontFamily: t.fontDisplayItalic, color: t.accent }}>{firstName}</Text>
-              {'.'}
-            </Text>
-            <Text style={{ fontFamily: t.fontBodyBold, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase', color: t.faint, marginTop: 10 }}>
-              {getDateMeta()}
-            </Text>
-          </View>
-        )}
 
-        {/* ── Pulse Stats ───────────────────────────── */}
-        <View style={{ marginBottom: 16 }}>
-          <PulseStats stats={pulseStats} />
-        </View>
+            {/* Fastest way to raise the score + week */}
+            {data.score?.step && (
+              <View style={card}>
+                <Text style={h4}>Raise your score</Text>
+                <View style={fix}>
+                  <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13.5, color: t.ink }}>{data.score.step.label} is {data.score.step.value}</Text>
+                  <Text style={{ fontFamily: t.fontBody, fontSize: 13.5, lineHeight: 19, color: t.ink, marginTop: 2 }}>{data.score.step.text}</Text>
+                  <Pressable onPress={() => openStep(data.score!.step!.href)} style={{ marginTop: 8 }}>
+                    <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13.5, color: t.ink, textDecorationLine: 'underline' }}>
+                      {data.score.step.cta} <Text style={{ fontFamily: t.fontBody, color: t.muted, textDecorationLine: 'none' }}>(up to +{data.score.step.upTo} points)</Text>
+                    </Text>
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
+                  {data.week.map((d) => (
+                    <View key={d.key} style={{ alignItems: 'center', gap: 5 }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: d.label === 'Today' ? 2.5 : 1.5, borderColor: d.label === 'Today' ? '#ff3e88' : d.count ? t.ink : t.line, backgroundColor: d.count ? t.ink : 'transparent' }} />
+                      <Text style={{ fontFamily: d.label === 'Today' ? t.fontBodySemibold : t.fontBody, fontSize: 11, color: d.label === 'Today' ? t.ink : t.muted }}>{d.label === 'Today' ? 'Today' : d.label.slice(0, 1)}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 12.5, color: t.muted, marginTop: 10 }}>{postsThisWeek} post{postsThisWeek === 1 ? '' : 's'} in the last 7 days.</Text>
+              </View>
+            )}
 
-        {/* ── SMO Card ──────────────────────────────── */}
-        {smo && (
-          <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-            <SmoCard
-              score={smo.score}
-              deltaText={smo.delta}
-              strongest={smo.strongest}
-              biggestLift={smo.biggestLift}
-              factors={smo.factors}
-            />
-          </View>
-        )}
-
-        {/* ── AI Strategist ─────────────────────────── */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <StrategistChat displayName={firstName} />
-        </View>
-
-        {/* ── Growth Chart ─────────────────────────── */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <GrowthChart data={growthData} currentFollowers={pulse.followers.value} />
-        </View>
-
-        {/* ── Section: Your next post ───────────────── */}
-        {nextPost && (
-          <View style={{ paddingHorizontal: 20 }}>
-            <SectionHeader number="02" title="Your next post" meta="Upcoming" />
-            <NextPostCard
-              status={nextPost.status}
-              time={nextPost.time}
-              hook={nextPost.hook}
-              score={nextPost.score}
-              hookStrength={nextPost.score != null && nextPost.score >= 70 ? 'Strong' : nextPost.score != null ? 'Moderate' : undefined}
-              predicted={nextPost.score != null ? `${(nextPost.score * 180).toFixed(0)}` : undefined}
-            />
-          </View>
-        )}
-
-        {/* ── Section: Do now (actions) ────────────── */}
-        {actions.length > 0 && (
-          <View style={{ paddingHorizontal: 20 }}>
-            <SectionHeader
-              number="03"
-              title={`Do now (${actions.filter(a => a.variant === 'urgent').length} urgent)`}
-            />
-            <View style={{ gap: 12 }}>
-              {actions.map((action) => (
-                <ActionCard
-                  key={action.id}
-                  variant={action.variant}
-                  kicker={action.kicker}
-                  eyebrow={action.eyebrow}
-                  title={action.title}
-                  emphasisWord={action.emphasisWord}
-                  meta={action.meta}
-                  primaryCta={{ label: action.primaryCta, onPress: () => {} }}
-                  skipCta={action.skipCta ? { label: action.skipCta, onPress: () => {} } : undefined}
-                />
-              ))}
+            {/* Posts this week */}
+            <View style={card}>
+              <Text style={h4}>Your posts this week</Text>
+              <Text style={meta}>What happened after you posted</Text>
+              {data.posts.length ? (
+                data.posts.map((p, i) => (
+                  <View key={p.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: i === data.posts.length - 1 ? 0 : 1, borderBottomColor: t.line }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: t.fontBody, fontSize: 13.5, color: t.ink }} numberOfLines={2}>{`\u201C${p.caption}\u201D`}</Text>
+                      <Text style={{ fontFamily: t.fontBody, fontSize: 12, color: t.muted, marginTop: 2 }}>{p.handle ? `@${p.handle.replace(/^@/, '')}` : PLATFORM[p.platform] ?? p.platform}, {ago(p.at)}</Text>
+                    </View>
+                    <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 12.5, color: t.muted }}>{p.likes + p.comments} {p.likes + p.comments === 1 ? 'reaction' : 'reactions'}</Text>
+                  </View>
+                ))
+              ) : (
+                <Text style={{ fontFamily: t.fontBody, fontSize: 13.5, color: t.muted }}>No posts in the last 7 days. Today's idea is a good one to restart with.</Text>
+              )}
             </View>
-          </View>
-        )}
 
-        {/* ── Section: This week's wins ─────────────── */}
-        {wins.length > 0 && (
-          <View style={{ paddingHorizontal: 20 }}>
-            <SectionHeader number="05" title="This week's wins" />
-            <View style={{ gap: 10 }}>
-              {wins.map((win) => (
-                <WinCard
-                  key={win.id}
-                  kicker={win.kicker}
-                  text={win.text}
-                  emphasisText={win.emphasisText}
-                  number={win.number}
-                  iconName={win.iconName}
-                />
-              ))}
-            </View>
-          </View>
-        )}
-
-        {/* ── Bottom cards: Platforms, Top Content, Quick Stats ── */}
-        <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
-          <SectionHeader number="06" title="Your channels" emphasisWord="channels" meta={`${connectedPlatformCount} active`} />
-          <PlatformsCard platforms={platforms} />
-        </View>
-
-        <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
-          <SectionHeader number="07" title="Content" emphasisWord="Content" />
-          <ContentCard topPosts={topPosts} scheduledPosts={scheduledPosts} />
-        </View>
-
-        <View style={{ paddingHorizontal: 20, marginTop: 8, marginBottom: 16 }}>
-          <SectionHeader number="08" title="Quick stats" emphasisWord="stats" />
-          <QuickStatsCard smoScore={smo?.score ?? null} connectedPlatformCount={connectedPlatformCount} engagementRate={engagementRate} />
-        </View>
-
-        {/* ── Empty state ───────────────────────────── */}
-        {!loading && !smo && actions.length === 0 && wins.length === 0 && !nextPost && (
-          <View style={{ paddingHorizontal: 20, paddingVertical: 40, alignItems: 'center' }}>
-            <Text style={{
-              fontFamily: isGlass(t) ? t.fontDisplay : isEditorial(t) ? t.fontDisplayItalic : t.fontDisplay,
-              fontSize: 20,
-              color: isGlass(t) ? t.fg : isEditorial(t) ? t.ink : t.ink,
-              textAlign: 'center',
-              marginBottom: 8,
-            }}>
-              Connect a platform to get started.
-            </Text>
-            <Text style={{
-              fontFamily: t.fontBody,
-              fontSize: 13,
-              color: t.muted,
-              textAlign: 'center',
-            }}>
-              Add your social accounts in Settings to see your real data here.
-            </Text>
-          </View>
-        )}
-
-        {/* ── Error state ───────────────────────────── */}
-        {error && (
-          <View style={{ paddingHorizontal: 20, paddingVertical: 20 }}>
-            <Text style={{
-              fontFamily: t.fontBody,
-              fontSize: 11,
-              color: isGlass(t) ? t.bad : isEditorial(t) ? t.pink : t.bad,
-              textAlign: 'center',
-            }}>
-              {error}
-            </Text>
-          </View>
+            {/* Where followers are */}
+            {data.accounts.length > 1 && (
+              <View style={card}>
+                <Text style={h4}>Where your followers are</Text>
+                <Text style={meta}>{data.accounts.length > 5 ? `Top 5 of ${data.accounts.length} accounts` : 'Your accounts'}</Text>
+                {data.accounts.slice(0, 5).map((a, i) => (
+                  <View key={a.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: i === Math.min(4, data.accounts.length - 1) ? 0 : 1, borderBottomColor: t.line }}>
+                    <Text style={{ fontFamily: t.fontBody, fontSize: 14, color: t.ink }}>@{(a.handle ?? '').replace(/^@/, '')}, {PLATFORM[a.platform] ?? a.platform}</Text>
+                    <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 14, color: t.ink }}>{a.followers.toLocaleString('en-US')}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
+
+      {/* Account picker */}
+      <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setPicker(false)} />
+        <View style={{ maxHeight: '70%', backgroundColor: t.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1.5, borderColor: t.ink, paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 16 }}>
+          <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 20, color: t.ink, marginBottom: 8 }}>Show</Text>
+          <ScrollView>
+            {[{ id: null as string | null, label: `All ${data.accounts.length} accounts`, n: total }, ...data.accounts.map((a) => ({ id: a.id as string | null, label: `@${(a.handle ?? '').replace(/^@/, '')} on ${PLATFORM[a.platform] ?? a.platform}`, n: a.followers }))].map((o) => (
+              <Pressable key={o.id ?? 'all'} onPress={() => { setPicker(false); setData(null); setAccount(o.id); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: t.line }}>
+                <Text style={{ flex: 1, fontFamily: t.fontBodyMedium, fontSize: 15, color: t.ink }}>{o.label}</Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 13, color: t.muted, marginRight: 10 }}>{o.n.toLocaleString('en-US')}</Text>
+                {(o.id ?? null) === (data.selectedId ?? null) && <IconCheck size={18} color={t.ink} />}
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }

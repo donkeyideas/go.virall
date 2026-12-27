@@ -419,7 +419,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [], 
                   transition: 'all .2s',
                   ...(platform === p.id
                     ? isEditorial
-                      ? { background: 'var(--ink)', color: '#fff' }
+                      ? { background: 'var(--ink)', color: 'var(--paper)' }
                       : isNeumorphic
                       ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                       : { background: 'var(--color-primary)', color: '#fff' }
@@ -590,7 +590,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [], 
                       fontSize: 12,
                       borderRadius: 999,
                       ...(isEditorial
-                        ? { background: 'var(--ink)', color: '#fff' }
+                        ? { background: 'var(--ink)', color: 'var(--paper)' }
                         : isNeumorphic
                         ? { background: 'var(--surface, var(--bg))', color: 'var(--fg)', boxShadow: 'var(--in-sm)' }
                         : { background: 'rgba(139,92,246,.15)', color: 'var(--color-primary)' }),

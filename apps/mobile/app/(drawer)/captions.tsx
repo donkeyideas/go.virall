@@ -17,6 +17,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AccountPicker } from '@/components/ui/AccountPicker';
 import { NoBioNotice } from '@/components/ui/NoBioNotice';
 import { useAccount } from '@/lib/account-context';
+import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 
 const TONES = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Storytelling'];
 
@@ -37,6 +38,7 @@ type Caption = {
 };
 
 export default function CaptionsScreen() {
+  const tabScroll = useTabBarScroll();
   const t = useTokens();
   const insets = useSafeAreaInsets();
 
@@ -114,7 +116,7 @@ export default function CaptionsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: isGlass(t) ? 'transparent' : t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}>
+      <ScrollView {...tabScroll} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 10, paddingBottom: 40 }}>
         {/* Title */}
         <View style={{ paddingLeft: 56, paddingTop: 14, paddingBottom: 16 }}>
           <Text style={{
@@ -425,6 +427,7 @@ export default function CaptionsScreen() {
             </Text>
           </ThemedCard>
         )}
+        <View style={{ height: TAB_BAR_SPACE }} />
       </ScrollView>
     </View>
   );
