@@ -101,17 +101,17 @@ function fallbackIdea(mission: string | null, seed: number) {
   return { ...list[seed % list.length], source: 'fallback' as const };
 }
 
-async function aiIdea(opts: { mission: string | null; niche: string | null; platform: string | null; topCaption: string | null; recentCaptions: string[]; totalPosts: number; daysQuiet: number | null }) {
+async function aiIdea(opts: { mission: string | null; niche: string | null; platform: string | null; handle?: string | null; topCaption: string | null; recentCaptions: string[]; totalPosts: number; daysQuiet: number | null }) {
   const prompt = `You are a social media strategist. Give ONE post idea for today for a creator.
-Platform: ${opts.platform ?? 'instagram'}
+Post it on: ${opts.handle ? `@${opts.handle.replace(/^@/, '')} ` : ''}(${opts.platform ?? 'instagram'})
 Goal: ${opts.mission ?? 'grow audience'}
 Niche: ${opts.niche ?? 'unknown (infer from captions)'}
 Their best recent post caption: ${opts.topCaption ? JSON.stringify(opts.topCaption.slice(0, 300)) : 'none yet'}
-Other recent captions: ${JSON.stringify(opts.recentCaptions.map((c) => c.slice(0, 120)).slice(0, 5))}
+Other recent captions (any of their accounts): ${JSON.stringify(opts.recentCaptions.map((c) => c.slice(0, 120)).slice(0, 8))}
 Posts on their accounts in total: ${opts.totalPosts}
 Days since their last post: ${opts.daysQuiet ?? 'unknown'}
 
-Never say they have no posts or are just starting unless total posts is 0. If captions are missing it only means we couldn't read them.
+Write "why" to the creator directly, in second person (you, your). Never mention captions, data, numbers of posts, or what you can or cannot see. Never say they are just starting unless total posts is 0. Infer the niche from the account name if there are no captions.
 
 Build on what is already working for them. Be specific to their content, not generic.
 Reply as JSON only: {"title": "3-5 words", "hook": "the first line of the post, under 90 characters", "why": "one sentence on why this fits them, under 140 characters"}`;
@@ -171,7 +171,7 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
     const med = median(posts.map(inter));
     const recent = posts.filter((p) => p.posted_at && now - Date.parse(p.posted_at) < 14 * 86400_000);
     const top = [...recent].sort((x, y) => inter(y) - inter(x))[0] ?? null;
-    posts.slice(0, 5).forEach((p) => p.caption && recentCaptions.push(p.caption));
+    posts.slice(0, 3).forEach((p) => p.caption && recentCaptions.push(p.caption));
 
     const acc: BriefAccount = {
       id: a.id,
@@ -263,7 +263,9 @@ export async function buildBrief(userId: string, admin: Admin = createAdminClien
       idea = await aiIdea({
         mission: user?.mission ?? null,
         niche: null,
-        platform: bestPost?.a.platform ?? primary?.platform ?? null,
+        // Same account Today labels the idea with: the one with the most followers.
+        platform: primary?.platform ?? bestPost?.a.platform ?? null,
+        handle: primary?.handle ?? null,
         topCaption: bestPost?.caption ?? null,
         recentCaptions,
         totalPosts: (accts ?? []).reduce((s: number, a: { post_count?: number | null }) => s + (a.post_count ?? 0), 0),

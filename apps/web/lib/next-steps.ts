@@ -29,7 +29,13 @@ export function nextSteps(f: ScoreFactors, ctx: { bigHandle?: string | null; pos
   const posted = ctx.postsLast7 ?? null;
   const text: Record<keyof ScoreFactors, [string, string, string]> = {
     engagement: [`Ask a question in your next post${on} and reply to everyone who answers. Replies are what get a post shown to new people.`, '/create?mode=caption', 'Write a question post'],
-    consistency: [`Post 3 times this week${on}.${posted != null ? ` You posted ${posted} time${posted === 1 ? '' : 's'} in the last 7 days.` : ''}`, '/create?mode=schedule', 'Plan this week'],
+    consistency: [
+      posted != null && posted >= 3
+        ? `Keep it to 3 posts a week, at steady times${on ? `, starting${on}, where most of your followers are` : ''}. Gaps of a week or more are what drag this down.`
+        : `Post 3 times this week${on}.${posted != null ? ` You posted ${posted} time${posted === 1 ? '' : 's'} in the last 7 days.` : ''}`,
+      '/create?mode=schedule',
+      'Plan this week',
+    ],
     content: ['Put the point in the first line, and move links to the first reply instead of the post.', '/create?mode=caption', 'Rewrite a post'],
     profile: ['Give every connected account a one-line bio, a photo and a link.', '/create?mode=bio', 'Write a bio'],
     growth: ['Reply to comments in the first hour after you post. It brings people back to your profile.', '/growth?tab=audience', 'See your audience'],
