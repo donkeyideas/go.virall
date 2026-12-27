@@ -30,7 +30,7 @@ export async function buildTodayData(admin: Admin, userId: string, account?: str
   const [profileRes, accountsRes, smoRes, chatRes] = await Promise.all([
     admin.from('users').select('display_name, timezone').eq('id', userId).single(),
     admin.from('platform_accounts_safe').select('id, platform, platform_username, follower_count, sync_status, last_synced_at').eq('user_id', userId),
-    admin.from('smo_scores').select('score, factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization, computed_at').eq('user_id', userId).order('computed_at', { ascending: false }).limit(1).maybeSingle(),
+    admin.from('smo_scores').select('score, platform_account_id, factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization, computed_at').eq('user_id', userId).order('computed_at', { ascending: false }).limit(1).maybeSingle(),
     admin.from('chat_messages').select('role, content').eq('user_id', userId).gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString()).order('created_at', { ascending: true }).limit(50),
   ]);
 
@@ -115,6 +115,8 @@ export async function buildTodayData(admin: Admin, userId: string, account?: str
         { profile: smo.factor_profile ?? 0, content: smo.factor_content ?? 0, consistency: smo.factor_consistency ?? 0, engagement: smo.factor_engagement ?? 0, growth: smo.factor_growth ?? 0, monetization: smo.factor_monetization ?? 0 },
         { bigHandle: big?.platform_username, postsLast7: recent.length },
       )
+        // Without readable posts for the scored account these are neutral placeholders, so no advice on them.
+        .filter((st) => !['content', 'consistency', 'engagement'].includes(st.factor) || activity.some((p) => !smo.platform_account_id || p.accountId === smo.platform_account_id))
     : [];
   const score = smo
     ? { value: Math.round(smo.score), line: scoreLine(smo.score), delta7: brief.scoreDelta7d, step: steps[0] ?? null }

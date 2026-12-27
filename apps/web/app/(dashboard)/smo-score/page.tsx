@@ -32,15 +32,31 @@ export default async function SmoScorePage({ searchParams }: { searchParams: Pro
   ]);
 
   const theme = 'neon-editorial'; // one design; light/dark comes from data-mode
+
+  // When we couldn't read an account's posts or don't have 3 days of follower
+  // history, the score uses a neutral 40 for those parts. Say so instead of
+  // presenting 40 as a measurement.
+  const healthyIds = (platformsRes.data ?? []).filter((p: { sync_status: string }) => p.sync_status === 'healthy').map((p: { id: string }) => p.id);
+  const scopeIds = platformAccountId ? [platformAccountId] : healthyIds;
+  const [{ count: postsKnown }, { data: oldest }] = scopeIds.length
+    ? await Promise.all([
+        admin.from('platform_posts').select('id', { count: 'exact', head: true }).in('platform_account_id', scopeIds),
+        admin.from('audience_snapshots').select('captured_at').in('platform_account_id', scopeIds).order('captured_at', { ascending: true }).limit(1).maybeSingle(),
+      ])
+    : [{ count: 0 }, { data: null }];
+  const noPosts = !postsKnown;
+  const shortHistory = !oldest || Date.now() - Date.parse((oldest as { captured_at: string }).captured_at) < 3 * 86400000;
+  const POSTS_TIP = "Placeholder: we couldn't read this account's posts yet, so this part is set to a neutral 40.";
+  const HISTORY_TIP = 'Placeholder until we have 3 days of follower history.';
   const connectedCount = (platformsRes.data ?? []).filter((p: { sync_status: string }) => p.sync_status === 'healthy').length;
   const smo = smoRes.data;
   const factors = smo
     ? [
         { label: 'Profile', value: smo.factor_profile ?? 0, tip: 'Bio, avatar, links, and consistency across platforms' },
-        { label: 'Content', value: smo.factor_content ?? 0, tip: 'Post quality, variety, and hook strength' },
-        { label: 'Consistency', value: smo.factor_consistency ?? 0, tip: 'Posting frequency and schedule adherence' },
-        { label: 'Engagement', value: smo.factor_engagement ?? 0, tip: 'Likes, comments, shares relative to reach' },
-        { label: 'Growth', value: smo.factor_growth ?? 0, tip: 'Follower velocity and audience expansion rate' },
+        { label: 'Content', value: smo.factor_content ?? 0, tip: noPosts ? POSTS_TIP : 'Post quality, variety, and hook strength' },
+        { label: 'Consistency', value: smo.factor_consistency ?? 0, tip: noPosts ? POSTS_TIP : 'Posting frequency and schedule adherence' },
+        { label: 'Engagement', value: smo.factor_engagement ?? 0, tip: noPosts ? POSTS_TIP : 'Likes, comments, shares relative to reach' },
+        { label: 'Growth', value: smo.factor_growth ?? 0, tip: shortHistory ? HISTORY_TIP : 'Follower velocity and audience expansion rate' },
         { label: 'Monetization', value: smo.factor_monetization ?? 0, tip: 'Revenue, deals, and brand partnership readiness' },
       ]
     : null;

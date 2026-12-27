@@ -25,7 +25,7 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
       <HubTabs base="/growth" param="tab" tabs={TABS} active={tab} />
       {tab === 'score' && (
         <>
-          <WhatToDoNext />
+          <WhatToDoNext accountId={sp.platformAccountId ?? null} />
           <SmoScorePage searchParams={passOn} />
         </>
       )}
@@ -35,23 +35,28 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
   );
 }
 
-async function WhatToDoNext() {
+async function WhatToDoNext({ accountId }: { accountId: string | null }) {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   const admin = createAdminClient();
+  let smoQ = admin.from('smo_scores').select('factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization').eq('user_id', user!.id);
+  if (accountId) smoQ = smoQ.eq('platform_account_id', accountId);
   const [{ data: smo }, { data: accts }, activity] = await Promise.all([
-    admin.from('smo_scores').select('factor_profile, factor_content, factor_consistency, factor_engagement, factor_growth, factor_monetization').eq('user_id', user!.id).order('computed_at', { ascending: false }).limit(1).maybeSingle(),
-    admin.from('platform_accounts_safe').select('platform_username, follower_count, sync_status').eq('user_id', user!.id),
-    loadActivity(admin, user!.id, { limit: 60 }),
+    smoQ.order('computed_at', { ascending: false }).limit(1).maybeSingle(),
+    admin.from('platform_accounts_safe').select('id, platform_username, follower_count, sync_status').eq('user_id', user!.id),
+    loadActivity(admin, user!.id, { limit: 60, accountIds: accountId ? [accountId] : undefined }),
   ]);
   if (!smo) return null;
-  const big = ((accts ?? []) as { platform_username: string | null; follower_count: number | null; sync_status: string }[])
-    .filter((a) => a.sync_status === 'healthy')
+  const big = ((accts ?? []) as { id: string; platform_username: string | null; follower_count: number | null; sync_status: string }[])
+    .filter((a) => a.sync_status === 'healthy' && (!accountId || a.id === accountId))
     .sort((a, b) => (b.follower_count ?? 0) - (a.follower_count ?? 0))[0];
   const steps = nextSteps(
     { profile: smo.factor_profile ?? 0, content: smo.factor_content ?? 0, consistency: smo.factor_consistency ?? 0, engagement: smo.factor_engagement ?? 0, growth: smo.factor_growth ?? 0, monetization: smo.factor_monetization ?? 0 },
     { bigHandle: big?.platform_username, postsLast7: activity.filter((p) => Date.now() - Date.parse(p.published_at) < 7 * 86400_000).length },
-  ).slice(0, 4);
+  )
+    // Without readable posts these three are placeholders, so no advice on them.
+    .filter((st) => activity.length > 0 || !['content', 'consistency', 'engagement'].includes(st.factor))
+    .slice(0, 4);
   if (!steps.length) return null;
   return (
     <section style={{ background: 'var(--card-background)', border: '1.5px solid var(--line)', borderRadius: 18, padding: 22, marginBottom: 28, maxWidth: 1180 }}>

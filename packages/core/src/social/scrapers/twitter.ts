@@ -153,6 +153,28 @@ async function fetchViaSyndication(username: string): Promise<ScrapedProfile | n
     };
   } catch { return null; }
 }
+/** vxtwitter's profile endpoint: counts and bio, no posts. fxtwitter's user lookup started returning 404 for every account (Dec 2026). */
+async function fetchViaVxTwitter(username: string): Promise<ScrapedProfile | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    const res = await fetch(`https://api.vxtwitter.com/${encodeURIComponent(username)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const u = await res.json();
+    if (!u || typeof u.followers_count !== 'number') return null;
+    return {
+      handle: u.screen_name || username, displayName: u.name || username,
+      bio: u.description || '', avatarUrl: (u.profile_image_url || '').replace('_normal', '_400x400'),
+      followersCount: u.followers_count ?? 0, followingCount: u.following_count ?? 0,
+      postsCount: u.tweet_count ?? 0, verified: false, recentPosts: [],
+    };
+  } catch { return null; }
+}
+
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export async function scrapeTwitterProfile(handle: string): Promise<ScrapedProfile | null> {
@@ -162,7 +184,7 @@ export async function scrapeTwitterProfile(handle: string): Promise<ScrapedProfi
   const official = await fetchViaOfficialAPI(clean);
   if (official) return official;
 
-  const fx = await fetchViaFxTwitter(clean);
+  const fx = (await fetchViaFxTwitter(clean)) ?? (await fetchViaVxTwitter(clean));
   if (fx) {
     if (fx.recentPosts.length === 0) {
       try {
