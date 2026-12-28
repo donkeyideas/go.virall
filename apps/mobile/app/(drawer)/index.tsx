@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 import { useAccountSheet } from '@/lib/account-sheet';
 import { IconChevronDown, IconCheck } from '@/components/icons/Icons';
+import { goodMoment } from '@/lib/review';
 
 /**
  * Today (Dec 2026 redesign). Same data as govirall.com/today, from /api/today:
@@ -172,12 +173,12 @@ export default function TodayScreen() {
                     ))}
                   </View>
                 )}
-                <Pressable onPress={() => router.push({ pathname: '/(drawer)/compose', params: { hook: data.idea!.hook } } as never)} style={{ backgroundColor: LIME, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
+                <Pressable onPress={() => { void goodMoment(); router.push({ pathname: '/(drawer)/compose', params: { hook: data.idea!.hook } } as never); }} style={{ backgroundColor: LIME, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
                   <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 15, color: BLACK }}>Write it for me</Text>
                 </Pressable>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <Pressable
-                    onPress={() => Clipboard.setStringAsync(data.idea!.hook).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); })}
+                    onPress={() => Clipboard.setStringAsync(data.idea!.hook).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); void goodMoment(); })}
                     style={{ flex: 1, borderWidth: 1.5, borderColor: 'rgba(244,236,222,0.35)', borderRadius: 14, paddingVertical: 11, alignItems: 'center' }}
                   >
                     <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13.5, color: CREAM }}>{copied ? 'Copied' : 'Copy the hook'}</Text>

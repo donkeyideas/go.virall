@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from './auth';
+import { badMoment } from './review';
 
 // In dev: Android emulator uses 10.0.2.2, physical devices use the host machine IP.
 // Expo sets debuggerHost to "IP:PORT" — extract the IP from that.
@@ -71,6 +72,8 @@ export async function apiFetch<T = unknown>(
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const err = new ApiError(res.status, body);
+    // Something went wrong: don't ask for a rating right after this.
+    if (res.status >= 500 || res.status === 400) badMoment();
     if (res.status === 402 && err.code === 'LIMIT_REACHED') openPaywallForLimit(body);
     throw err;
   }

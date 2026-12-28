@@ -12,18 +12,23 @@ import './globals.css';
 
 const GA_MEASUREMENT_ID = 'G-P1HL4ZZ8QK';
 
+// Page speed (Dec 2026): only the fonts the main design uses are preloaded:
+// Fraunces (one variable file per style) and Inter. It used to preload about
+// seven files, and the homepage headline waited for them. The retired themes'
+// fonts stay available, they just aren't fetched up front.
 const instrumentSerif = Instrument_Serif({
   subsets: ['latin'],
   variable: '--font-instrument-serif',
   weight: '400',
   style: ['normal', 'italic'],
   display: 'swap',
+  preload: false,
 });
 
 const fraunces = Fraunces({
   subsets: ['latin'],
   variable: '--font-fraunces',
-  weight: ['300', '400', '500', '600', '700', '800', '900'],
+  // No weight list: the variable font covers 300 to 900 in one file per style.
   style: ['normal', 'italic'],
   display: 'swap',
 });
@@ -33,6 +38,7 @@ const manrope = Manrope({
   variable: '--font-manrope',
   weight: ['300', '400', '500', '600', '700', '800'],
   display: 'swap',
+  preload: false,
 });
 
 const inter = Inter({
@@ -45,6 +51,7 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-jetbrains-mono',
   display: 'swap',
+  preload: false,
 });
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3600';

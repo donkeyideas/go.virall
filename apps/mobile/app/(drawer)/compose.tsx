@@ -20,6 +20,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useAccount } from '@/lib/account-context';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
+import { goodMoment } from '@/lib/review';
 
 // ── Types ───────────────────────────────────────────────────────────
 type PlatformKey = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x' | 'facebook' | 'twitch';
@@ -239,6 +240,8 @@ export default function ComposeScreen() {
         text: status === 'draft' ? 'Draft saved!' : "Planned. We'll remind you when it's time to post.",
         type: 'success',
       });
+      // Planning a post is a good moment to ask for a rating (once, see lib/review.ts).
+      if (status === 'scheduled') void goodMoment();
       // Clear form after saving
       setHook('');
       setCaption('');
