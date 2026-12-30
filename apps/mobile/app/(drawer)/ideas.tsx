@@ -18,6 +18,7 @@ import { AccountPicker } from '@/components/ui/AccountPicker';
 import { NoBioNotice } from '@/components/ui/NoBioNotice';
 import { useAccount } from '@/lib/account-context';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
+import { WhyItWorks } from '@/components/cards/WhyItWorks';
 
 const TONES = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Storytelling'];
 
@@ -43,6 +44,9 @@ const CONTENT_FORMATS: Record<string, string[]> = {
 };
 
 type Idea = {
+  principle?: string;
+  principleName?: string | null;
+  why?: string;
   title?: string;
   hook?: string;
   angle?: string;
@@ -443,6 +447,8 @@ export default function IdeasScreen() {
             <Text style={{ fontSize: 13, color: muted, fontFamily: t.fontBody, lineHeight: 18, marginBottom: 10 }}>
               <Text style={{ fontWeight: '600' }}>Angle: </Text>{idea.angle ?? ''}
             </Text>
+
+            <WhyItWorks name={idea.principleName} why={idea.why} />
 
             {/* Badges */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

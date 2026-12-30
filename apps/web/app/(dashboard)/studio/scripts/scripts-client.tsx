@@ -1,5 +1,6 @@
 'use client';
 
+import { WhyItWorks } from '@/components/WhyItWorks';
 import { useState, useCallback, useEffect } from 'react';
 import { ThemedSelect, AccountPicker } from '@govirall/ui-web';
 import { notifyLimit } from '@/lib/limit-prompt';
@@ -138,7 +139,7 @@ export function ScriptsClient({ theme, platforms }: Props) {
   }, [selectedPlatform, topic, tone, count, connectedAccount]);
 
   function copyScript(script: Record<string, unknown>, index: number) {
-    const text = `${script.title ?? ''}\n\nHOOK (first 3 sec):\n${script.hook ?? ''}\n\nBODY:\n${script.body ?? ''}\n\nCTA:\n${script.callToAction ?? ''}\n\nDuration: ${script.duration ?? ''}\nVisual notes: ${script.visualNotes ?? ''}`;
+    const text = `${script.title ?? ''}\n\nHOOK (first 3 sec):\n${script.hook ?? ''}\n\nBODY:\n${script.body ?? ''}\n\n${script.midpoint ? `HALFWAY:\n${script.midpoint}\n\n` : ''}CTA:\n${script.callToAction ?? ''}\n\nDuration: ${script.duration ?? ''}\nVisual notes: ${script.visualNotes ?? ''}`;
     navigator.clipboard.writeText(text).then(() => {
       setCopiedIndex(index);
       setTimeout(() => setCopiedIndex(null), 2000);
@@ -425,6 +426,16 @@ export function ScriptsClient({ theme, platforms }: Props) {
                       <p style={{ ...sectionLabel, color: 'var(--muted)' }}>Body</p>
                       <p style={{ fontSize: 14, color: 'var(--fg)', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{String(script.body ?? '')}</p>
                     </div>
+
+                    {/* Midpoint: the reveal that pulls drifting viewers back */}
+                    {script.midpoint ? (
+                      <div>
+                        <p style={{ ...sectionLabel, color: 'var(--muted)' }}>Halfway: pull them back</p>
+                        <p style={{ fontSize: 14, color: 'var(--fg)', lineHeight: 1.6 }}>{String(script.midpoint)}</p>
+                      </div>
+                    ) : null}
+
+                    <WhyItWorks item={script as Record<string, unknown>} />
 
                     {/* CTA */}
                     {script.callToAction ? (

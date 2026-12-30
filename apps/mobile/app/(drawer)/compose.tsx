@@ -21,6 +21,7 @@ import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useAccount } from '@/lib/account-context';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
 import { goodMoment } from '@/lib/review';
+import { HookCheckCard } from '@/components/cards/HookCheckCard';
 
 // ── Types ───────────────────────────────────────────────────────────
 type PlatformKey = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x' | 'facebook' | 'twitch';
@@ -593,6 +594,7 @@ export default function ComposeScreen() {
                   size="md"
                 />
               </View>
+              <HookCheckCard platform={selectedPlatform} hook={hook} caption={caption} onUse={(r) => setHook(r)} />
             </ThemedCard>
 
             <View style={{ height: 24 }} />

@@ -28,6 +28,7 @@ export const EVENTS = [
   'payment_failed',
   'brief_opened',
   'brief_sent',
+  'hook_checked',
 ] as const;
 export type EventName = (typeof EVENTS)[number];
 

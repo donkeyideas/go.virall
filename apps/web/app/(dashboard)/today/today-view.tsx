@@ -130,7 +130,7 @@ export function TodayView({ data }: { data: TodayData }) {
           <div>
             <div className="today-k">Post this today{idea.target ? ` on ${idea.target}` : ''}</div>
             <h2 className="today-hook">&ldquo;{idea.hook}&rdquo;</h2>
-            <p className="today-why">{idea.why}</p>
+            <p className="today-why">{idea.principle ? <span style={{ color: '#c8ff3d', fontWeight: 600 }}>{idea.principle}. </span> : null}{idea.why}</p>
             <div className="today-acts">
               <Link href={`/create?mode=schedule&hook=${encodeURIComponent(idea.hook)}`} className="today-btn on-lime" style={btn}>Write it for me</Link>
               <button
@@ -153,7 +153,7 @@ export function TodayView({ data }: { data: TodayData }) {
                     setIdeaMsg('');
                     const r = await anotherIdea();
                     if ('error' in r && r.error) setIdeaMsg(r.error);
-                    else if ('idea' in r && r.idea) setIdea({ hook: r.idea.hook, why: r.idea.why, target: idea.target });
+                    else if ('idea' in r && r.idea) setIdea({ hook: r.idea.hook, why: r.idea.why, principle: r.idea.principle ?? null, target: idea.target });
                   })
                 }
               >

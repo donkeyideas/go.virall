@@ -12,6 +12,7 @@ export * from './deals/pipeline';
 export * from './ai/provider';
 export * from './ai/platform-limits';
 export * from './ai/content-generator';
+export * from './ai/principles';
 export * from './social/oauth-config';
 export * from './social/scrape';
 export * from './preview/score';

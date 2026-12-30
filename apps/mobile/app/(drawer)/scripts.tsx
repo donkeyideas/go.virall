@@ -18,6 +18,7 @@ import { AccountPicker } from '@/components/ui/AccountPicker';
 import { NoBioNotice } from '@/components/ui/NoBioNotice';
 import { useAccount } from '@/lib/account-context';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
+import { WhyItWorks } from '@/components/cards/WhyItWorks';
 
 const TONES = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Storytelling'];
 
@@ -32,6 +33,10 @@ const ALL_PLATFORMS = [
 ];
 
 type Script = {
+  principle?: string;
+  principleName?: string | null;
+  why?: string;
+  midpoint?: string;
   title?: string;
   hook?: string;
   body?: string;
@@ -112,7 +117,7 @@ export default function ScriptsScreen() {
   }, [platform, selectedAccountId]);
 
   function copyScript(script: Script, index: number) {
-    const text = `${script.title ?? ''}\n\n${script.hook ?? ''}\n\n${script.body ?? ''}\n\n${script.callToAction ?? ''}`;
+    const text = `${script.title ?? ''}\n\n${script.hook ?? ''}\n\n${script.body ?? ''}\n\n${script.midpoint ? `${script.midpoint}\n\n` : ''}${script.callToAction ?? ''}`;
     Clipboard.setStringAsync(text).then(() => {
       setCopiedIndex(index);
       if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
@@ -411,6 +416,15 @@ export default function ScriptsScreen() {
                     <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: muted, fontFamily: isEditorial(t) ? t.fontBody : t.fontBody, marginBottom: 6 }}>Body</Text>
                     <Text style={{ fontSize: 14, color: fg, fontFamily: t.fontBody, lineHeight: 22 }}>{String(script.body ?? '')}</Text>
                   </View>
+
+                  {!!script.midpoint && (
+                    <View>
+                      <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: muted, fontFamily: t.fontBody, marginBottom: 6 }}>Halfway: pull them back</Text>
+                      <Text style={{ fontSize: 14, color: fg, fontFamily: t.fontBody, lineHeight: 22 }}>{String(script.midpoint)}</Text>
+                    </View>
+                  )}
+
+                  <WhyItWorks name={script.principleName} why={script.why} />
 
                   {/* CTA */}
                   {script.callToAction && (

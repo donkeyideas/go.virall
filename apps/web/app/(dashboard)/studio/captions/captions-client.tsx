@@ -1,5 +1,6 @@
 'use client';
 
+import { WhyItWorks } from '@/components/WhyItWorks';
 import { useState, useCallback, useEffect } from 'react';
 import { PLATFORM_CHAR_LIMITS } from '@govirall/core';
 import { ThemedSelect, AccountPicker } from '@govirall/ui-web';
@@ -398,6 +399,8 @@ export function CaptionsClient({ theme, platforms }: Props) {
                 }}>
                   {text}
                 </p>
+
+                <WhyItWorks item={cap as Record<string, unknown>} />
 
                 {/* CTA */}
                 {cap.callToAction ? (

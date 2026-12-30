@@ -18,6 +18,7 @@ import { AccountPicker } from '@/components/ui/AccountPicker';
 import { NoBioNotice } from '@/components/ui/NoBioNotice';
 import { useAccount } from '@/lib/account-context';
 import { useTabBarScroll, TAB_BAR_SPACE } from '@/lib/tabbar';
+import { WhyItWorks } from '@/components/cards/WhyItWorks';
 
 const TONES = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Storytelling'];
 
@@ -32,6 +33,9 @@ const ALL_PLATFORMS = [
 ];
 
 type Caption = {
+  principle?: string;
+  principleName?: string | null;
+  why?: string;
   text?: string;
   callToAction?: string;
   hashtags?: string[];
@@ -382,6 +386,8 @@ export default function CaptionsScreen() {
               <Text style={{ fontSize: 15, color: fg, lineHeight: 24, fontFamily: t.fontBody, marginBottom: 12 }}>
                 {text}
               </Text>
+
+              <WhyItWorks name={cap.principleName} why={cap.why} />
 
               {/* CTA */}
               {cap.callToAction && (

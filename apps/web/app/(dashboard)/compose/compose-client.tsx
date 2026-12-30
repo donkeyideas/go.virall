@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Input, AccountPicker } from '@govirall/ui-web';
 import { createPost, updatePost } from '@/lib/actions/posts';
+import { HookCheck } from '@/components/HookCheck';
 import { notifyLimit } from '@/lib/limit-prompt';
 
 const PLATFORM_TABS = [
@@ -978,6 +979,7 @@ export function ComposeClient({ theme, draft, mission, connectedPlatforms = [], 
                   </p>
                 </div>
               )}
+              <HookCheck platform={platform} hook={hook} caption={caption} onUse={(t) => setHook(t)} />
             </div>
           </div>
         </div>

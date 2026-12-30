@@ -21,7 +21,7 @@ type TodayData = {
   hour: number;
   accounts: { id: string; platform: string; handle: string | null; followers: number }[];
   selectedId: string | null;
-  idea: { hook: string; why: string; target: string | null } | null;
+  idea: { hook: string; why: string; target: string | null; principle?: string | null } | null;
   followers: { current: number; spark: number[]; delta7: number | null; since: { date: string; count: number } | null } | null;
   posts: { id: string; caption: string; handle: string | null; platform: string; at: string; likes: number; comments: number }[];
   week: { key: string; label: string; count: number; where: string | null }[];
@@ -162,7 +162,7 @@ export default function TodayScreen() {
               <View style={{ backgroundColor: t.name === 'neon-editorial-dark' ? '#24221e' : BLACK, borderRadius: 22, padding: 20, marginBottom: 16, borderRightWidth: 5, borderBottomWidth: 5, borderColor: LIME }}>
                 <Text style={{ fontFamily: t.fontBodySemibold, fontSize: 13, color: LIME, marginBottom: 8 }}>Post this today{data.idea.target ? ` on ${data.idea.target}` : ''}</Text>
                 <Text style={{ fontFamily: t.fontDisplayBold, fontSize: 22, lineHeight: 27, color: CREAM, marginBottom: 10 }}>{`\u201C${data.idea.hook}\u201D`}</Text>
-                <Text style={{ fontFamily: t.fontBody, fontSize: 14, lineHeight: 20, color: CREAM, opacity: 0.85, marginBottom: 14 }}>{data.idea.why}</Text>
+                <Text style={{ fontFamily: t.fontBody, fontSize: 14, lineHeight: 20, color: CREAM, opacity: 0.85, marginBottom: 14 }}>{data.idea.principle ? <Text style={{ fontFamily: t.fontBodySemibold, color: LIME }}>{`${data.idea.principle}. `}</Text> : null}{data.idea.why}</Text>
                 {data.why.length > 0 && (
                   <View style={{ flexDirection: 'row', gap: 18, marginBottom: 16 }}>
                     {data.why.slice(0, 2).map((w) => (
@@ -189,8 +189,8 @@ export default function TodayScreen() {
                       setAsking(true);
                       setIdeaMsg('');
                       try {
-                        const r = await api.post<{ idea: { hook: string; why: string } }>('/brief/idea', {});
-                        setData((d) => (d && d.idea ? { ...d, idea: { ...d.idea, hook: r.idea.hook, why: r.idea.why } } : d));
+                        const r = await api.post<{ idea: { hook: string; why: string; principle?: string | null } }>('/brief/idea', {});
+                        setData((d) => (d && d.idea ? { ...d, idea: { ...d.idea, hook: r.idea.hook, why: r.idea.why, principle: r.idea.principle ?? null } } : d));
                       } catch (e) {
                         setIdeaMsg(e instanceof Error ? e.message : 'Try again in a minute');
                       }

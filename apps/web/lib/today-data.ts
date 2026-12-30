@@ -13,7 +13,7 @@ export type TodayData = {
   selectedId: string | null;
   lastSync: string | null;
   chat: { role: 'ai' | 'user'; text: string }[];
-  idea: { hook: string; why: string; target: string | null } | null;
+  idea: { hook: string; why: string; target: string | null; principle?: string | null } | null;
   followers: { current: number; spark: number[]; delta7: number | null; since: { date: string; count: number } | null } | null;
   posts: { id: string; caption: string; handle: string | null; platform: string; at: string; likes: number; comments: number }[];
   week: { key: string; label: string; count: number; where: string | null }[];
@@ -140,7 +140,7 @@ export async function buildTodayData(admin: Admin, userId: string, account?: str
 
   const ideaAcct = brief.accounts[0];
   const idea = brief.idea
-    ? { hook: brief.idea.hook, why: brief.idea.why, target: ideaAcct?.handle ? `@${ideaAcct.handle.replace(/^@/, '')}` : null }
+    ? { hook: brief.idea.hook, why: brief.idea.why, principle: brief.idea.principle ?? null, target: ideaAcct?.handle ? `@${ideaAcct.handle.replace(/^@/, '')}` : null }
     : null;
 
   return {

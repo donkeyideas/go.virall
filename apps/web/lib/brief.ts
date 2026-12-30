@@ -1,4 +1,4 @@
-import { aiChat } from '@govirall/core';
+import { aiChat, principlesPrompt, principleName, stripMarkdown } from '@govirall/core';
 import { createAdminClient } from '@govirall/db/admin';
 import { findOutliers, type Outlier } from './competitor-sync';
 
@@ -37,7 +37,7 @@ export type Brief = {
   lines: string[];
   accounts: BriefAccount[];
   scheduledToday: { id: string; platform: string; hook: string | null; scheduledAt: string }[];
-  idea: { title: string; hook: string; why: string; source: 'ai' | 'fallback' } | null;
+  idea: { title: string; hook: string; why: string; principle?: string | null; source: 'ai' | 'fallback' } | null;
   score: number | null;
   scoreDelta7d: number | null;
   /** A tracked account's post doing far better than their normal (last 4 days). */
@@ -114,14 +114,23 @@ Days since their last post: ${opts.daysQuiet ?? 'unknown'}
 Write "why" to the creator directly, in second person (you, your). Never mention captions, data, numbers of posts, or what you can or cannot see. Never say they are just starting unless total posts is 0. Infer the niche from the account name if there are no captions.
 
 Build on what is already working for them. Be specific to their content, not generic.
-Reply as JSON only: {"title": "3-5 words", "hook": "the first line of the post, under 90 characters", "why": "one sentence on why this fits them, under 140 characters"}`;
-  const res = await aiChat(prompt, { temperature: 0.8, maxTokens: 300, timeout: 20_000, jsonMode: true });
+
+${principlesPrompt('daily')}
+
+Reply as JSON only: {"title": "3-5 words", "hook": "the first line of the post, under 90 characters", "why": "one sentence on why this fits them and why it should spread, under 160 characters", "principle": "the id of the one principle it leans on"}`;
+  const res = await aiChat(prompt, { temperature: 0.8, maxTokens: 400, timeout: 20_000, jsonMode: true });
   if (!res?.text) return null;
   try {
     const m = res.text.match(/\{[\s\S]*\}/);
     const j = JSON.parse(m ? m[0] : res.text);
     if (typeof j.title === 'string' && typeof j.hook === 'string' && typeof j.why === 'string') {
-      return { title: j.title.slice(0, 60), hook: j.hook.slice(0, 140), why: j.why.slice(0, 200), source: 'ai' as const };
+      return {
+        title: stripMarkdown(j.title).slice(0, 60),
+        hook: stripMarkdown(j.hook).slice(0, 140),
+        why: stripMarkdown(j.why).slice(0, 220),
+        principle: principleName(typeof j.principle === 'string' ? j.principle : null),
+        source: 'ai' as const,
+      };
     }
   } catch {
     // fall through

@@ -5,6 +5,7 @@
 
 import { aiChat } from './provider';
 import { getCharLimitNote, getContentFormats } from './platform-limits';
+import { principlesPrompt, stripMarkdown, principleName } from './principles';
 
 export type ContentType =
   | 'post_ideas'
@@ -111,6 +112,12 @@ Generate exactly ${input.count} post ideas that are directly relevant to the TOP
 - format: Recommended format — choose from: ${getContentFormats(input.platform).join(', ')}
 - hashtags: Array of 5 relevant hashtags (with #)
 - estimatedEngagement: "high", "medium", or "low"
+- principle: the id of the one principle below this idea leans on
+- why: one plain sentence to the creator on why this should spread, naming that principle in normal words
+
+Use a different principle for each idea where you can.
+
+${principlesPrompt('ideas')}
 
 IMPORTANT: Respond ONLY with valid, complete JSON. No markdown, no explanation, no emojis. Just the JSON object: { "ideas": [...] }`,
 
@@ -128,6 +135,12 @@ Generate exactly ${input.count} ready-to-post captions that are directly relevan
 - hashtags: Array of 5-8 relevant hashtags (with #)
 - tone: The tone achieved
 - estimatedLength: "short" (<100 chars), "medium" (100-300 chars), or "long" (300+ chars)
+- principle: the id of the one principle below this caption leans on
+- why: one plain sentence to the creator on why this should spread, naming that principle in normal words
+
+The first line of every caption is the hook: put the payoff or the gap there. Use a different principle for each caption where you can.
+
+${principlesPrompt('captions')}
 
 IMPORTANT: Respond ONLY with valid, complete JSON. No markdown, no explanation, no emojis. Just the JSON object: { "captions": [...] }`,
 
@@ -140,11 +153,16 @@ TONE: ${input.tone}${goalDirective(input.primaryGoal)}
 
 Generate exactly ${input.count} scripts optimized for ${input.platform} that are directly relevant to the TOPIC/THEME${hasIdentity(input) ? ' and the account\'s niche' : ''}. For each script include:
 - title: Script title
-- hook: Opening hook (first 3 seconds — most critical)
+- hook: Opening hook (first 3 seconds, most critical): the result or the gap, never a greeting
 - body: Main content (keep punchy, ${input.tone} tone)
+- midpoint: the reveal, twist or new stake at about the halfway mark that pulls drifting viewers back
 - callToAction: Closing CTA
 - duration: Estimated duration (e.g. "30s", "60s", "90s")
 - visualNotes: Brief notes on visuals/b-roll suggestions
+- principle: the id of the one principle below this script leans on
+- why: one plain sentence to the creator on why this should spread, naming that principle in normal words
+
+${principlesPrompt('scripts')}
 
 IMPORTANT: Respond ONLY with valid, complete JSON. No markdown, no explanation, no emojis. Just the JSON object: { "scripts": [...] }`,
 
@@ -323,6 +341,22 @@ function parseJSON(text: string, contentType: ContentType): Record<string, unkno
   throw new Error('Could not parse AI response as JSON');
 }
 
+/**
+ * Strip markdown symbols from every string (no ** or ## in anything we show)
+ * and add a readable principleName next to each result's principle id.
+ */
+function tidy(v: unknown): unknown {
+  if (typeof v === 'string') return stripMarkdown(v);
+  if (Array.isArray(v)) return v.map(tidy);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) out[k] = k === 'principle' ? val : tidy(val);
+    if (typeof out.principle === 'string') out.principleName = principleName(out.principle);
+    return out;
+  }
+  return v;
+}
+
 export async function generateContentAI(
   input: ContentGeneratorInput,
 ): Promise<ContentResult> {
@@ -345,7 +379,7 @@ export async function generateContentAI(
   }
 
   try {
-    const data = parseJSON(response.text, input.contentType);
+    const data = tidy(parseJSON(response.text, input.contentType)) as Record<string, unknown>;
     return {
       data,
       provider: response.provider,

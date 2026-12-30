@@ -1,5 +1,6 @@
 'use client';
 
+import { WhyItWorks } from '@/components/WhyItWorks';
 import { useState, useCallback, useEffect } from 'react';
 import { PLATFORM_CHAR_LIMITS, PLATFORM_CONTENT_FORMATS } from '@govirall/core';
 import { ThemedSelect, AccountPicker } from '@govirall/ui-web';
@@ -412,6 +413,8 @@ export function IdeasClient({ theme, platforms }: Props) {
                 <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.4 }}>
                   <strong>Angle:</strong> {String(idea.angle ?? '')}
                 </p>
+
+                <WhyItWorks item={idea as Record<string, unknown>} />
 
                 {/* Badges row */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
