@@ -6,6 +6,7 @@ import { MarketingFooter } from '../components/marketing/Footer';
 import { MarketingNav } from '../components/marketing/Nav';
 import { HandleScoreBox } from '../components/marketing/HandleScoreBox';
 import { CustomPlanCard } from '../components/marketing/CustomPlanCard';
+import { TOOL_BY_SLUG, type ToolSlug } from '../lib/tools-content';
 
 // ISR: cache the data/RSC layer for anonymous traffic (revalidate daily)
 export const revalidate = 86400;
@@ -396,6 +397,29 @@ export default async function LandingPage() {
         <p style={{ textAlign: 'center', marginTop: 20, fontFamily: "'JetBrains Mono', monospace", fontSize: 12, letterSpacing: '.1em', color: '#888' }}>
           AVAILABLE ON WEB, IOS &amp; ANDROID &mdash; FREE TO START
         </p>
+      </section>
+
+      {/* Free tools */}
+      <section className="hp-tools">
+        <div className="hp-tools-inner">
+          <div className="hp-tools-head">
+            <h2>Try it free. No account.</h2>
+            <p>Check a hook, score a draft or price a brand deal right now.</p>
+          </div>
+          <div className="tl-hub">
+            {(['hook-checker', 'viral-score', 'influencer-rate-calculator'] as ToolSlug[]).map((slug) => {
+              const t = TOOL_BY_SLUG.get(slug)!;
+              return (
+                <Link key={slug} href={`/tools/${slug}`} className="tl-hub-card">
+                  <strong>{t.name}</strong>
+                  <span>{t.blurb}</span>
+                  <em>Try it free</em>
+                </Link>
+              );
+            })}
+          </div>
+          <Link href="/tools" className="hp-tools-all">See all free tools</Link>
+        </div>
       </section>
 
       {/* Features Section */}

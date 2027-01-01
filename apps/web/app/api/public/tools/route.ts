@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkHook, computeViralScore, generateContentAI, scoreHashtags, type Platform } from '@govirall/core';
+import { checkHook, computeViralScore, generateContentAI, PLATFORM_WEIGHTS, type Platform, type ScoreFactor } from '@govirall/core';
 import { ApiError, handlePublicRoute } from '@/app/api/_lib/handler';
 import { toolIp, spendToolRun } from '@/lib/tool-limit';
 
@@ -54,11 +54,14 @@ export const POST = handlePublicRoute(async (req) => {
       caption,
       hashtags,
     });
-    // Timing and consistency need a real account, so the free score leaves them out.
-    const signals = r.signals.filter((s) => !['timing', 'consistency'].includes(s.key));
-    const tags = scoreHashtags(hashtags, body.platform);
-    signals.push({ key: 'hashtags', label: 'Hashtags', value: tags.value, status: tags.value >= 70 ? 'good' : tags.value >= 40 ? 'ok' : 'bad', tip: tags.tip });
-    return { left, result: { score: r.score, signals, improvements: r.improvements.slice(0, 3) } };
+    // Timing needs a planned post time and a real account, so the free score
+    // leaves it out and scores only what the draft itself shows.
+    const signals = r.signals.filter((s) => s.key !== 'timing');
+    const w = PLATFORM_WEIGHTS[body.platform as Platform];
+    const total = signals.reduce((t, s) => t + (w[s.key as ScoreFactor] ?? 0), 0) || 1;
+    const score = Math.round(signals.reduce((t, s) => t + s.value * (w[s.key as ScoreFactor] ?? 0), 0) / total);
+    const improvements = r.improvements.filter((i) => i.label !== 'Timing').slice(0, 3);
+    return { left, result: { score, signals, improvements } };
   }
 
   const type = body.tool === 'ideas' ? 'post_ideas' : 'captions';

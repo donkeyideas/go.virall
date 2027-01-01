@@ -599,3 +599,13 @@ div > iframe[title="Stripe"] {
   .tl-checks li { grid-template-columns: 60px 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .tl-hub-card { transition: none; } }
+
+/* Homepage free tools strip */
+.hp-tools { padding: 70px 28px 20px; }
+.hp-tools-inner { max-width: 1100px; margin: 0 auto; }
+.hp-tools-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 22px; }
+.hp-tools-head h2 { font-family: var(--font-display); font-weight: 900; font-size: clamp(32px, 5vw, 56px); letter-spacing: -.02em; line-height: 1; margin: 0; }
+.hp-tools-head p { font-size: 16px; color: var(--muted); margin: 0; max-width: 360px; }
+.hp-tools-all { display: inline-block; margin-top: 20px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: underline; }
+.hp-tools .tl-hub { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .hp-tools .tl-hub { grid-template-columns: 1fr; } }

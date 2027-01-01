@@ -71,6 +71,7 @@ export function computeViralScore(input: ScoreInput): ScoreOutput {
       tip: 'Engagement patterns will improve as we learn from your data.',
       label: 'Engagement Pattern',
     },
+    hashtags: { ...hashtagResult, label: 'Hashtags' },
   };
 
   // Weighted sum over the signals we can actually measure from a draft.
