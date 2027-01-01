@@ -34,7 +34,7 @@ export function MarketingFooter({ showCTA = true }: { showCTA?: boolean }) {
         className="grid-footer"
         style={{
           display: 'grid',
-          gridTemplateColumns: '2fr 1fr 1fr 1fr',
+          gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr',
           gap: 40,
           ...(showCTA ? { borderTop: '1px solid rgba(255,255,255,.15)', paddingTop: 40 } : { paddingTop: 28 }),
         }}
@@ -87,6 +87,17 @@ export function MarketingFooter({ showCTA = true }: { showCTA?: boolean }) {
           ]}
         />
         <FooterCol
+          title="Free tools"
+          links={[
+            { label: 'Hook checker', href: '/tools/hook-checker' },
+            { label: 'Viral score', href: '/tools/viral-score' },
+            { label: 'Caption generator', href: '/tools/caption-generator' },
+            { label: 'Content ideas', href: '/tools/content-ideas' },
+            { label: 'Engagement rate', href: '/tools/engagement-rate-calculator' },
+            { label: 'Rate calculator', href: '/tools/influencer-rate-calculator' },
+          ]}
+        />
+        <FooterCol
           title="Company"
           links={[
             { label: 'About', href: '/about' },
@@ -120,7 +131,7 @@ export function MarketingFooter({ showCTA = true }: { showCTA?: boolean }) {
         }}
       >
         <span>&copy; 2026 GO VIRALL</span>
-        <span>A DONKEY IDEAS PRODUCT</span>
+        <a href="https://www.donkeyideas.com" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'none' }}>A DONKEY IDEAS PRODUCT</a>
         <span>
           <Link
             href="/privacy"

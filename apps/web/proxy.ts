@@ -11,6 +11,7 @@ const PUBLIC_ROUTES = [
   '/auth/callback',
   '/kit/',
   '/pricing',
+  '/tools',
   '/about',
   '/blog',
   '/terms',

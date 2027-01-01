@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { createAdminClient } from '@govirall/db/admin';
+import { TOOLS } from '@/lib/tools-content';
 
 const BASE = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.govirall.com';
 
@@ -13,6 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/intelligence`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/creators`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/pricing`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${BASE}/tools`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    ...TOOLS.map((t) => ({ url: `${BASE}/tools/${t.slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.85 })),
     { url: `${BASE}/blog`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${BASE}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/faq`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },

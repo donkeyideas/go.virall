@@ -4,6 +4,7 @@ import Link from 'next/link';
 // Stories is out of the nav until the testimonials on it are confirmed real.
 const NAV_LINKS = [
   { label: 'Product', href: '/product' },
+  { label: 'Free tools', href: '/tools' },
   { label: 'Intelligence', href: '/intelligence' },
   { label: 'Creators', href: '/creators' },
   { label: 'Pricing', href: '/pricing' },
